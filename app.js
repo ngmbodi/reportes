@@ -1,0 +1,745 @@
+/* Visor RapidCtrl — sin dependencias externas.
+   Toda la agregación se hace en el navegador sobre el JSON de 'sourse'. */
+(() => {
+  'use strict';
+
+  const state = {
+    data: null,
+    usuario: '39',
+    tab: 'ipv',
+    busqueda: '',
+    subHistorico: 'ventas',
+    categoría: '',
+    mostrarCat: false,
+    zoom: 0.9,
+  };
+
+  const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+  const fmt = (n, d = 2) => d === 0 ? nf0.format(Number(n) || 0) : nf2.format(Number(n) || 0);
+  const money = (n, moneda) => `${fmt(n)} ${esc(moneda || '')}`.trim();
+  const normalizar = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  const IPV_COLS = [
+    ['categoría', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
+    ['inicioTurno', 'Inicio del turno', 'num'], ['final', 'Final', 'num'],
+    ['app', 'APP', 'num'], ['compraTotal', 'Compra', 'num'],
+    ['ventaTotal', 'Venta', 'num'], ['bajaTotal', 'Baja', 'num'],
+    ['precio', 'Precio', 'num'], ['impV', 'ImporteV', 'num'],
+    ['alerta', 'Alerta', ''],
+  ];
+  const HOY_COLS = [
+    ['categoría', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
+    ['inicioTurno', 'Inicio del día', 'num'], ['final', 'Final', 'num'],
+    ['app', 'APP', 'num'], ['hoyC', 'Compra', 'num'],
+    ['hoyV', 'Venta', 'num'], ['hoyB', 'Baja', 'num'],
+    ['precio', 'Precio', 'num'], ['impV', 'ImporteV', 'num'],
+    ['alerta', 'Alerta', ''],
+  ];
+
+  function kpi(label, value, sub, accent = false, compact = false) {
+    return `<article class="kpi${accent ? ' kpi-accent' : ''}${compact ? ' kpi-compact' : ''}">
+      <span class="kpi-label">${esc(label)}</span>
+      <strong class="kpi-value">${esc(value)}</strong>
+      ${sub ? `<span class="kpi-sub">${esc(sub)}</span>` : ''}
+    </article>`;
+  }
+
+  function resumenPago() {
+    const { kpis, caja, meta } = state.data;
+    const filas = [];
+    const visto = new Set();
+    const pushFila = (metodo, moneda, total) => {
+      const m = String(moneda || meta.moneda || 'CUP').toUpperCase();
+      const key = metodo + '|' + m;
+      if (visto.has(key)) return;
+      visto.add(key);
+      filas.push({ metodo, moneda: m, total: Number(total) || 0 });
+    };
+
+    if (caja && Array.isArray(caja.pagos) && caja.pagos.length) {
+      caja.pagos.forEach((p) => pushFila(p.metodo || 'Efectivo', p.moneda || meta.moneda, p.total));
+    } else {
+      // Sin desglose por método en la fuente: se muestra el efectivo del corte.
+      const cajaHoy = (caja && (caja.hoy || caja.ipv)) || {};
+      const monedaCaja = cajaHoy.moneda || meta.moneda || 'CUP';
+      pushFila('Efectivo', monedaCaja, cajaHoy.efectivo ?? kpis.efectivo ?? kpis.sumaTotal);
+    }
+
+    const rows = filas.length
+      ? filas
+      : [{ metodo: 'Efectivo', moneda: (meta.moneda || 'CUP').toUpperCase(), total: Number(kpis.efectivo) || 0 }];
+
+    // Si todo el desglose está en una sola moneda, se omite la columna para ahorrar ancho.
+    const monedas = [...new Set(rows.map((f) => f.moneda))];
+    const unaMoneda = monedas.length === 1;
+    const baseTitulo = unaMoneda ? `Resumen de pago · ${monedas[0]}` : 'Resumen de pago';
+    const idsHoy = new Set(state.data.agregados?.hoyIds || []);
+    const conMovimiento = state.data.productos.filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto)).length;
+    const titulo = state.tab === 'hoy' ? `${baseTitulo} (${conMovimiento} productos con movimiento)` : baseTitulo;
+    const head = unaMoneda
+      ? '<tr><th>Método</th><th>Total</th></tr>'
+      : '<tr><th>Método</th><th>Moneda</th><th>Total</th></tr>';
+    const body = rows.map((f) => (unaMoneda
+      ? `<tr><td>${esc(f.metodo)}</td><td>${fmt(f.total)}</td></tr>`
+      : `<tr><td>${esc(f.metodo)}</td><td>${esc(f.moneda)}</td><td>${fmt(f.total)}</td></tr>`)).join('');
+
+    return `<article class="pay-summary" aria-label="Resumen de pago">
+      <p class="pay-summary-title">${esc(titulo)}</p>
+      <table>
+        <thead>${head}</thead>
+        <tbody>${body}</tbody>
+      </table>
+    </article>`;
+  }
+
+  function renderKpis() {
+    const { kpis, meta, productos } = state.data;
+    const el = $('#kpis');
+    el.style.display = '';
+
+        if (state.tab === 'ipv') {
+      // En IPV los KPIs se muestran en la barra superior compacta de la tabla.
+      el.className = 'kpi-grid';
+      el.innerHTML = '';
+      el.style.display = 'none';
+      return;
+    }
+
+    if (state.tab === 'hoy') {
+      const porIngresar = productos.reduce((a, p) => a + (Number(p.final) || 0) * (Number(p.precio) || 0), 0);
+      const proyectoGanancia = productos.reduce((a, p) => a + (Number(p.final) || 0) * ((Number(p.precio) || 0) - (Number(p.costo) || 0)), 0);
+      const gananciaHoy = Number(kpis.gananciaHoy) || 0;
+      el.className = 'kpi-grid kpi-grid-compact';
+      el.innerHTML =
+        kpi('Invertido', money(kpis.invertido, meta.moneda), 'Capital en existencia', false, true) +
+        kpi('Por ingresar', money(porIngresar, meta.moneda), 'Existencia × precio', false, true) +
+        kpi('Proyecto de ganancia', money(proyectoGanancia, meta.moneda), 'Si se vende lo existente', false, true) +
+        kpi('Ganancia total de hoy', money(gananciaHoy, meta.moneda), 'Ganancia registrada en el corte', true, true) +
+        resumenPago();
+      return;
+    }
+
+    // Panel / Histórico / Finanzas: sin estos elementos.
+    el.className = 'kpi-grid';
+    el.innerHTML = '';
+    el.style.display = 'none';
+  }
+
+  function balancearNombre(v) {
+    const s = String(v ?? '').trim();
+    const partes = s.split(/\s+/);
+    if (partes.length <= 2) return esc(s);
+    const corte = Math.ceil(partes.length / 2);
+    return esc(partes.slice(0, corte).join(' ')) + ' <br>' + esc(partes.slice(corte).join(' '));
+  }
+
+  function balancearCategoria(v) {
+    const s = String(v ?? '').trim();
+    const m = s.match(/^(.+?)([\p{Extended_Pictographic}\uFE0F\u200D]+)$/u);
+    if (m && m[1].trim()) return `${esc(m[1].trim())}<br>${esc(m[2])}`;
+    return esc(s);
+  }
+
+  function toolbarTabla(idCheck) {
+    const showCat = !!state.mostrarCat;
+    return `
+      <div class="table-tools">
+        <div class="table-tools-left">
+          ${idCheck ? `<label class="cat-toggle"><input type="checkbox" id="${idCheck}" ${showCat ? 'checked' : ''}> Mostrar categoría</label>` : ''}
+        </div>
+        <div class="zoom-ctl" aria-label="Tamaño de texto de la tabla">
+          <button type="button" class="zoom-btn" data-zoom="out" aria-label="Reducir texto" ${state.zoom <= 0.7 ? 'disabled' : ''}>A−</button>
+          <span class="zoom-val">${Math.round(state.zoom * 100)}%</span>
+          <button type="button" class="zoom-btn" data-zoom="in" aria-label="Aumentar texto" ${state.zoom >= 1.8 ? 'disabled' : ''}>A+</button>
+        </div>
+      </div>`;
+  }
+
+  function etiquetaColumna(label) {
+    const s = String(label ?? '').trim();
+    const partes = s.split(/\s+/);
+    if (partes.length <= 1) {
+      if (s.length > 6 && /[a-záéíóúñ][A-ZÁÉÍÓÚÑ]/.test(s)) {
+        return esc(s).replace(/([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])/g, '$1<br>$2');
+      }
+      return esc(s);
+    }
+    if (s.length <= 5) return esc(s);
+    if (partes.length === 2) return esc(partes[0]) + '<br>' + esc(partes[1]);
+    let mejor = 1, mejorDiff = Infinity;
+    for (let i = 1; i < partes.length; i++) {
+      const a = partes.slice(0, i).join(' ').length;
+      const b = partes.slice(i).join(' ').length;
+      const diff = Math.abs(a - b);
+      if (diff < mejorDiff) { mejorDiff = diff; mejor = i; }
+    }
+    return esc(partes.slice(0, mejor).join(' ')) + '<br>' + esc(partes.slice(mejor).join(' '));
+  }
+
+  function tablaMovimientos(cols, filas, opts = {}) {
+    const mostrarCat = !!state.mostrarCat;
+    const visibles = cols.filter(([key]) => mostrarCat || key !== 'categoría');
+    const head = visibles.map(([key, label, tipo]) => {
+      const sticky = (!mostrarCat && tipo === 'prod') ? ' sticky-prod sticky-prod-solo' : (tipo === 'cat' ? ' sticky-cat' : tipo === 'prod' ? ' sticky-prod' : '');
+      const num = tipo === 'num' ? 'num ' : '';
+      return `<th scope="col" class="${num}${sticky.trim()}">${etiquetaColumna(label)}</th>`;
+    }).join('');
+
+    if (!filas.length) {
+      return `<div class="table-scroll"><div class="empty"><strong>Sin movimientos</strong><p>No hay productos con movimiento para este corte.</p></div></div>`;
+    }
+
+    const filasOrdenadas = [...filas].sort((a, b) => {
+      const ca = String(a.categoría || '').localeCompare(String(b.categoría || ''), 'es', { sensitivity: 'base' });
+      if (ca !== 0) return ca;
+      return String(a.producto || '').localeCompare(String(b.producto || ''), 'es', { sensitivity: 'base' });
+    });
+
+    let prevCat = null;
+    const body = filasOrdenadas.map((p, idx) => {
+      const catActual = String(p.categoría || '');
+      const mostrarEtiquetaCat = catActual !== prevCat;
+      prevCat = catActual;
+      const tds = visibles.map(([key, , tipo]) => {
+        let valor = p[key];
+        if (tipo === 'num') {
+          valor = fmt(valor, ['precio', 'costo', 'impV', 'impC', 'costoH', 'importeTotalV', 'costoTotalV', 'ganancia', 'invertido'].includes(key) ? 2 : 0);
+        } else if (key === 'producto') {
+          valor = balancearNombre(p.producto);
+        } else if (key === 'categoría') {
+          valor = mostrarEtiquetaCat ? balancearCategoria(p.categoría) : '';
+        } else if (key === 'alerta') {
+          const a = String(p.alerta ?? '').trim();
+          const esVacio = !a || a === '-' || a === '?';
+          valor = esVacio
+            ? '<span class="alerta alerta-vacia" aria-label="Sin alerta">&mdash;</span>'
+            : `<span class="alerta alerta-activa">${esc(a)}</span>`;
+        } else {
+          valor = esc(valor ?? '');
+        }
+        const sticky = (!mostrarCat && tipo === 'prod') ? ' sticky-prod sticky-prod-solo' : (tipo === 'cat' ? ' sticky-cat' : tipo === 'prod' ? ' sticky-prod' : '');
+        const num = tipo === 'num' ? 'num ' : '';
+        const extra = key === 'producto' ? 'prod-cell ' : key === 'categoría' ? 'cat-cell ' : '';
+        return `<td class="${extra}${num}${sticky.trim()}">${valor}</td>`;
+      }).join('');
+      const rowClass = (mostrarEtiquetaCat && idx > 0) ? ' class="grupo-cat-inicio"' : '';
+      return `<tr${rowClass}>${tds}</tr>`;
+    }).join('');
+
+    return `
+      ${opts.sinToolbar ? '' : toolbarTabla(opts.idCheck || 'toggle-cat')}
+      <div class="table-scroll"><table class="data-table" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+      ${opts.sinNota ? '' : '<p class="table-note">Desliza a los lados para ver todas las columnas. Los nombres de producto y categoría se muestran completos.</p>'}`;
+  }
+
+  function vistaMovimientos(tipo) {
+    const esHoy = tipo === 'hoy';
+    const cols = esHoy ? HOY_COLS : IPV_COLS;
+    const idsHoy = esHoy ? new Set(state.data.agregados.hoyIds || []) : null;
+    const base = esHoy
+      ? state.data.productos.filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto))
+      : state.data.productos;
+    const q = normalizar(state.busqueda);
+    const filas = base.filter((p) => !q || normalizar(p.producto).includes(q) || String(p.codigo).includes(q));
+
+    if (!esHoy) {
+      return `
+        <section class="card card-ipv">
+          <div class="ipv-bar" aria-label="Controles de inventario">
+            <article class="ipv-box ipv-box-stat" aria-label="Artículos">
+              <span class="ipv-box-label">Artículos</span>
+              <strong class="ipv-box-value">${fmt(state.data.kpis.articulos, 0)}</strong>
+              <span class="ipv-box-sub">${fmt(filas.length, 0)} mostrados</span>
+            </article>
+            <div class="ipv-box ipv-box-search">
+              <label class="field field-search ipv-search">
+                <span class="sr-only">Buscar producto</span>
+                <input type="search" id="buscar" placeholder="Buscar"
+                       value="${esc(state.busqueda)}" autocomplete="off" inputmode="search">
+              </label>
+            </div>
+            <div class="ipv-box ipv-box-tools">
+              <label class="cat-toggle"><input type="checkbox" id="toggle-cat-ipv" ${state.mostrarCat ? 'checked' : ''}> Mostrar categoría</label>
+              <div class="zoom-ctl" aria-label="Tamaño de texto de la tabla">
+                <button type="button" class="zoom-btn" data-zoom="out" aria-label="Reducir texto" ${state.zoom <= 0.7 ? 'disabled' : ''}>A−</button>
+                <span class="zoom-val">${Math.round(state.zoom * 100)}%</span>
+                <button type="button" class="zoom-btn" data-zoom="in" aria-label="Aumentar texto" ${state.zoom >= 1.8 ? 'disabled' : ''}>A+</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-body card-body--flush">
+            ${!filas.length && q ? `<div class="empty"><strong>Sin resultados</strong><p>Ajusta la búsqueda para ver productos.</p></div>` : tablaMovimientos(cols, filas, { idCheck: 'toggle-cat-ipv', sinToolbar: true, sinNota: true })}
+          </div>
+        </section>`;
+    }
+
+    return `
+      <section class="card card-hoy">
+        <div class="hoy-bar" aria-label="Controles de movimientos de hoy">
+          <div class="hoy-box hoy-box-search">
+            <label class="field field-search">
+              <span class="sr-only">Buscar producto</span>
+              <input type="search" id="buscar" placeholder="Buscar"
+                     value="${esc(state.busqueda)}" autocomplete="off" inputmode="search">
+            </label>
+          </div>
+          <div class="hoy-box hoy-box-tools">
+            <label class="cat-toggle"><input type="checkbox" id="toggle-cat-hoy" ${state.mostrarCat ? 'checked' : ''}> Mostrar categoría</label>
+            <div class="zoom-ctl" aria-label="Tamaño de texto de la tabla">
+              <button type="button" class="zoom-btn" data-zoom="out" aria-label="Reducir texto" ${state.zoom <= 0.7 ? 'disabled' : ''}>A−</button>
+              <span class="zoom-val">${Math.round(state.zoom * 100)}%</span>
+              <button type="button" class="zoom-btn" data-zoom="in" aria-label="Aumentar texto" ${state.zoom >= 1.8 ? 'disabled' : ''}>A+</button>
+            </div>
+          </div>
+        </div>
+        <div class="card-body card-body--flush">
+          ${!filas.length && q ? `<div class="empty"><strong>Sin resultados</strong><p>Ajusta la búsqueda para ver productos.</p></div>` : tablaMovimientos(cols, filas, { idCheck: 'toggle-cat-hoy', sinToolbar: true, sinNota: true })}
+        </div>
+      </section>`;
+  }
+
+  function tablaSimple(filas, columnas, titulo) {
+    if (!filas.length) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos en este corte.</p></div>`;
+    const esTextoCol = (k) => ['nombre', 'producto', 'fecha', 'categoría', 'codigo', 'mes', 'detalle', 'moneda'].includes(k);
+    const head = columnas.map(([k, l]) => `<th scope="col" class="${esTextoCol(k) ? '' : 'num'}">${etiquetaColumna(l)}</th>`).join('');
+    const body = filas.map((f) => `<tr>${columnas.map(([k]) => {
+      const esTexto = esTextoCol(k);
+      const raw = f[k] ?? '';
+      let val = esc(raw);
+      if (k === 'producto' || k === 'nombre') val = balancearNombre(raw);
+      if (k === 'categoría') val = balancearCategoria(raw);
+      return `<td class="${esTexto ? '' : 'num'}${k === 'producto' || k === 'nombre' ? ' prod-cell' : ''}${k === 'categoría' ? ' cat-cell' : ''}">${val}</td>`;
+    }).join('')}</tr>`).join('');
+    return `<div class="table-scroll"><table class="data-table" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  function vistaHistorico() {
+    const { ventas, compras, bajas, series } = state.data;
+    const botones = [['ventas', 'Ventas'], ['compras', 'Compras'], ['bajas', 'Bajas'], ['diario', 'Por día']]
+      .map(([k, l]) => `<button type="button" class="seg-btn${state.subHistorico === k ? ' is-active' : ''}" data-hist="${k}" aria-pressed="${state.subHistorico === k}">${l}</button>`).join('');
+
+    const mapa = {
+      ventas: { filas: ventas, cols: [
+        ['producto', 'Producto'], ['codigo', 'Código'], ['mes', 'Mes'],
+        ['cantidad', 'Cantidad'], ['importe', 'Importe'],
+      ] },
+      compras: { filas: compras, cols: [
+        ['producto', 'Producto'], ['codigo', 'Código'], ['mes', 'Mes'],
+        ['cantidad', 'Cantidad'], ['importe', 'Importe'],
+      ] },
+      bajas: { filas: bajas, cols: [
+        ['producto', 'Producto'], ['cantidad', 'Cantidad'], ['importe', 'Importe'],
+      ] },
+      diario: { filas: series.diario, cols: [
+        ['fecha', 'Fecha'], ['ingreso', 'Ingreso'], ['costo', 'Costo'], ['ganancia', 'Ganancia'],
+      ] },
+    };
+    const actual = mapa[state.subHistorico] || mapa.ventas;
+
+    return `
+      <section class="card">
+        <div class="card-head"><div><h2>Histórico y movimientos</h2>
+          <p>Registros del período del corte. La fuente solo expone el total agregado, no un historial largo.</p></div>
+          <div class="segmented" role="group" aria-label="Tipo de histórico">${botones}</div>
+        </div>
+        <div class="card-body card-body--flush">${tablaSimple(actual.filas, actual.cols, 'Movimientos')}</div>
+      </section>`;
+  }
+
+  function vistaFinanzas() {
+    const { finanzas, kpis, meta } = state.data;
+    const gastos = finanzas.gastos || [];
+    const totalGastos = gastos.reduce((a, x) => a + (Number(x.total) || 0), 0);
+    const ingresos = kpis.ingresos;
+    const balance = ingresos - totalGastos;
+    const cuentas = finanzas.cuentas || [];
+    const divisas = finanzas.existenciasDivisa || [];
+
+    return `
+      <section class="kpi-grid" style="margin-bottom:var(--s4)">
+        ${kpi('Ingresos del período', money(ingresos, meta.moneda), 'Ventas acumuladas')}
+        ${kpi('Gastos', money(totalGastos, meta.moneda), 'Suma de gastos registrados')}
+        ${kpi('Balance', money(balance, meta.moneda), balance >= 0 ? 'Resultado positivo' : 'Resultado negativo', balance >= 0)}
+        ${kpi('Saldo en caja', money(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>Resumen de ingresos y gastos</h2>
+          <p>Valores provenientes de la hoja <code>sourse</code> (caja y gastos). Se recalculan solo al actualizar la fuente.</p></div></div>
+        <div class="card-body">
+          <h3 class="section-title" style="margin-bottom:10px">Ingresos</h3>
+          ${tablaSimple(finanzas.ingresos || [], [['nombre', 'Concepto'], ['detalle', 'Detalle'], ['total', 'Total']], 'Ingresos')}
+          ${cuentas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Cuentas / fondo</h3>${tablaSimple(cuentas, [['nombre', 'Cuenta'], ['total', 'Total']], 'Cuentas')}` : ''}
+          <h3 class="section-title" style="margin:18px 0 10px">Desglose de gastos</h3>
+          ${tablaSimple(gastos, [['nombre', 'Categoría'], ['detalle', 'Causa'], ['total', 'Total']], 'Resumen de gastos')}
+          ${divisas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Existencias por divisa</h3>${tablaSimple(divisas, [['moneda', 'Moneda'], ['existencia', 'Existencia']], 'Divisas')}` : ''}
+        </div>
+      </section>`;
+  }
+
+  function vistaPanel() {
+    const { productos, agregados, kpis, meta } = state.data;
+    const cats = agregados.porCategoria.map((c) => c.categoría);
+    const cat = cats.includes(state.categoría) ? state.categoría : '';
+    const seleccionados = cat ? productos.filter((p) => p.categoría === cat) : productos;
+    const k = cat ? agregados.kpisPorCategoria[cat] : kpis;
+    const ingresos = k.ingresos;
+    const costo = k.costo;
+
+    const opciones = [`<option value="">Todas las categorías</option>`]
+      .concat(cats.map((c) => `<option value="${esc(c)}" ${c === cat ? 'selected' : ''}>${esc(c)}</option>`)).join('');
+
+    const top = cat ? (agregados.topPorCategoria[cat] || []) : agregados.topGeneral;
+
+    const detalle = [...seleccionados]
+      .sort((a, b) => b.importeTotalV - a.importeTotalV)
+      .map((p) => `<tr>
+        ${state.mostrarCat ? `<td class="cat-cell">${balancearCategoria(p.categoría)}</td>` : ''}
+        <td class="prod-cell ${state.mostrarCat ? '' : 'sticky-prod sticky-prod-solo'}">${balancearNombre(p.producto)}</td>
+        <td class="num">${fmt(p.inicioCalculado, 0)}</td>
+        <td class="num">${fmt(p.compraTotal, 0)}</td>
+        <td class="num">${fmt(p.ventaTotal, 0)}</td>
+        <td class="num">${fmt(p.bajaTotal, 0)}</td>
+        <td class="num">${fmt(p.final, 0)}</td>
+        <td class="num">${fmt(p.precio)}</td>
+        <td class="num">${fmt(p.costo)}</td>
+        <td class="num">${fmt(p.importeTotalV)}</td>
+        <td class="num ${p.importeTotalV - p.costoTotalV >= 0 ? 'delta-up' : 'delta-down'}">${fmt(p.importeTotalV - p.costoTotalV)}</td>
+        <td class="num">${fmt(p.invertido)}</td>
+        <td class="num">${fmt(p.importeTotalV ? (p.importeTotalV - p.costoTotalV) / p.importeTotalV * 100 : 0, 1)} %</td>
+      </tr>`).join('');
+
+    return `
+      <section class="card">
+        <div class="card-head">
+          <div><h2>Panel integral de análisis comercial</h2>
+          <p>Evolución temporal, rendimiento por categorías e inventario</p></div>
+          <label class="field"><span>Categoría</span>
+            <select id="cat-select" aria-label="Filtrar por categoría">${opciones}</select></label>
+        </div>
+        <div class="card-body">
+          <div class="kpi-grid" style="margin-bottom:0">
+            ${kpi('Ingresos', money(ingresos, meta.moneda), cat || 'Todas las categorías', true)}
+            ${kpi('Costo de ventas', money(costo, meta.moneda), 'Acumulado')}
+            ${kpi('Ganancia bruta', money(ingresos - costo, meta.moneda), 'Ingresos - costo')}
+            ${kpi('Margen', fmt(ingresos ? (ingresos - costo) / ingresos * 100 : 0, 1) + ' %', 'Sobre ingresos')}
+          </div>
+        </div>
+      </section>
+      <section class="card"><div class="card-body">
+        <h2 class="section-title">Visualizaciones</h2>
+        <div class="chart-grid">
+          ${barChart(agregados.porCategoria, 'ingresos', 'Ingresos por categoría')}
+          ${barChart(state.data.series.diario, 'ingreso', 'Ingresos por día')}
+          ${barChart(top, 'ingreso', 'Top 10 productos por ingresos')}
+          ${donutChart(agregados.porCategoria, 'Capital invertido por categoría')}
+        </div>
+      </div></section>
+      <section class="card">
+        <div class="card-head"><div><h2>Evaluación detallada de productos</h2>
+        <p>${esc(cat || 'Todas las categorías')} · ordenado por ingresos</p></div></div>
+        <div class="card-body card-body--flush">
+          ${toolbarTabla('toggle-cat-panel')}
+          <div class="table-scroll"><table class="data-table" style="--tz:${state.zoom.toFixed(2)}">
+          <thead><tr>${state.mostrarCat ? '<th class="sticky-cat">Categoría</th>' : ''}<th class="${state.mostrarCat ? 'sticky-prod' : 'sticky-prod sticky-prod-solo'}">Producto</th><th class="num">Inicio</th><th class="num">Compra</th>
+          <th class="num">Venta</th><th class="num">Baja</th><th class="num">Final</th><th class="num">Precio</th>
+          <th class="num">${etiquetaColumna('Costo unit.')}</th><th class="num">Ingresos</th><th class="num">Ganancia</th>
+          <th class="num">Invertido</th><th class="num">${etiquetaColumna('Margen %')}</th></tr></thead>
+          <tbody>${detalle || `<tr><td colspan="${state.mostrarCat ? 13 : 12}" class="empty">Sin productos en esta categoría</td></tr>`}</tbody>
+        </table></div></div>
+      </section>`;
+  }
+
+  // El header sticky mide su alto real (pestañas incluidas) para que thead se pegue debajo.
+  function medirHeader() {
+    const h = document.querySelector('.topbar');
+    if (!h) return;
+    const alto = h.offsetHeight + 'px';
+    document.documentElement.style.setProperty('--sticky-top', alto);
+    document.documentElement.style.setProperty('--head-h', alto);
+  }
+
+  function ajustarZoom(paso) {
+    const antes = state.zoom;
+    state.zoom = Math.min(1.8, Math.max(0.7, Math.round((state.zoom + paso) * 10) / 10));
+    if (state.zoom === antes) return;
+    // Solo recalcula tamaño de fuente; no reconstruye la tabla (evita salto de scroll).
+    $$('.data-table').forEach((t) => { t.style.setProperty('--tz', state.zoom.toFixed(2)); });
+    $$('.zoom-val').forEach((el) => { el.textContent = Math.round(state.zoom * 100) + '%'; });
+    $$('.zoom-btn[data-zoom="out"]').forEach((b) => { b.disabled = state.zoom <= 0.7; });
+    $$('.zoom-btn[data-zoom="in"]').forEach((b) => { b.disabled = state.zoom >= 1.8; });
+  }
+
+  // Pellizco (pinch) sobre la tabla para ajustar tamaño, como en una foto.
+  function bindPinchZoom() {
+    $$('.table-scroll').forEach((area) => {
+      let startDist = 0;
+      let startZoom = state.zoom;
+      const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      area.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) { startDist = dist(e.touches); startZoom = state.zoom; }
+      }, { passive: true });
+      area.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 2 || !startDist) return;
+        e.preventDefault();
+        const next = Math.min(1.8, Math.max(0.7, startZoom * (dist(e.touches) / startDist)));
+        state.zoom = Math.round(next * 100) / 100;
+        $$('.data-table').forEach((t) => { t.style.setProperty('--tz', state.zoom.toFixed(2)); });
+        $$('.zoom-val').forEach((el) => { el.textContent = Math.round(state.zoom * 100) + '%'; });
+      }, { passive: false });
+      area.addEventListener('touchend', () => {
+        startDist = 0;
+        $$('.zoom-btn[data-zoom="out"]').forEach((b) => { b.disabled = state.zoom <= 0.7; });
+        $$('.zoom-btn[data-zoom="in"]').forEach((b) => { b.disabled = state.zoom >= 1.8; });
+      }, { passive: true });
+    });
+  }
+
+  function render() {
+    if (!state.data) return;
+    medirHeader();
+    const vistas = { ipv: vistaMovimientos, hoy: vistaMovimientos, panel: vistaPanel, historico: vistaHistorico, finanzas: vistaFinanzas };
+    $('#panel').innerHTML = vistas[state.tab](state.tab);
+    $$('.tab[role="tab"]').forEach((t) => {
+      const on = t.dataset.tab === state.tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+    });
+    bindDinamicos();
+  }
+
+  function setTab(tab, foco = false) {
+    if (!['ipv', 'hoy', 'panel', 'historico', 'finanzas'].includes(tab)) tab = 'ipv';
+    state.tab = tab;
+    if (location.hash !== `#${tab}`) history.replaceState(null, '', `#${tab}`);
+    renderKpis();
+    render();
+    const activo = $(`#tab-${tab}`);
+    if (activo) activo.scrollIntoView({ inline: 'center', block: 'nearest' });
+    if (foco) activo.focus();
+  }
+
+  function bindDinamicos() {
+    const buscar = $('#buscar');
+    if (buscar) {
+      let t;
+      buscar.addEventListener('input', (e) => {
+        clearTimeout(t);
+        const val = e.target.value;
+        t = setTimeout(() => {
+          state.busqueda = val;
+          render();
+          const b = $('#buscar');
+          if (b) { b.focus(); b.setSelectionRange(val.length, val.length); }
+        }, 220);
+      });
+    }
+
+    const cat = $('#cat-select');
+    if (cat) cat.addEventListener('change', (e) => { state.categoría = e.target.value; render(); });
+
+    // Ocultar/mostrar categoría: conserva la posición de scroll de la tabla.
+    $$('[id^="toggle-cat"]').forEach((chk) => {
+      chk.addEventListener('change', (e) => {
+        const sc = e.target.closest('.card-body, .card')?.querySelector('.table-scroll');
+        const left = sc ? sc.scrollLeft : 0;
+        const top = sc ? sc.scrollTop : 0;
+        state.mostrarCat = e.target.checked;
+        render();
+        const sc2 = document.querySelector('.table-scroll');
+        if (sc2) { sc2.scrollLeft = left; sc2.scrollTop = top; }
+      });
+    });
+
+    // Zoom de texto de la tabla (A− / A+).
+    $$('.zoom-btn[data-zoom]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dir = btn.dataset.zoom === 'in' ? 0.1 : -0.1;
+        ajustarZoom(dir);
+      });
+    });
+    bindPinchZoom();
+
+    $$('[data-hist]').forEach((btn) => {
+      btn.addEventListener('click', () => { state.subHistorico = btn.dataset.hist; render(); });
+    });
+  }
+
+  function bindEstaticos() {
+    $$('.tab[role="tab"]').forEach((tab) => {
+      tab.addEventListener('click', () => setTab(tab.dataset.tab));
+      tab.addEventListener('keydown', (e) => {
+        const tabs = $$('.tab[role="tab"]');
+        const i = tabs.indexOf(e.currentTarget);
+        let next = i;
+        if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabs.length - 1;
+        else return;
+        e.preventDefault();
+        setTab(tabs[next].dataset.tab, true);
+      });
+    });
+    window.addEventListener('resize', medirHeader);
+  }
+
+  // Gráficas SVG (sin librerías externas).
+  function barChart(items, key, titulo) {
+    if (!items || !items.length) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos.</p></div>`;
+    const w = 360, h = 210, pad = { t: 14, r: 10, b: 44, l: 44 };
+    const vals = items.map((d) => Number(d[key]) || 0);
+    const max = Math.max(...vals, 1);
+    const innerW = w - pad.l - pad.r;
+    const innerH = h - pad.t - pad.b;
+    const bw = innerW / Math.max(items.length, 1) - 8;
+    const bars = items.map((d, i) => {
+      const v = Number(d[key]) || 0;
+      const bh = (v / max) * innerH;
+      const x = pad.l + i * (innerW / Math.max(items.length, 1)) + 4;
+      const y = pad.t + innerH - bh;
+      const label = String(d.label || d.categoría || d.producto || d.fecha || '').slice(0, 8);
+      return `<g>
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bw, 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="#1f6a5a" opacity="0.88"/>
+        <text x="${(x + bw / 2).toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" font-size="9" fill="#5f6f6b">${esc(label)}</text>
+      </g>`;
+    }).join('');
+    const ticks = [0, 0.5, 1].map((t) => {
+      const v = max * t;
+      const y = pad.t + innerH - t * innerH;
+      return `<g><line x1="${pad.l}" y1="${y}" x2="${w - pad.r}" y2="${y}" stroke="#d7e3df"/><text x="${pad.l - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="#5f6f6b">${fmt(v, v >= 1000 ? 0 : 1)}</text></g>`;
+    }).join('');
+    return `<figure class="chart"><figcaption>${esc(titulo)}</figcaption>
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(titulo)}" preserveAspectRatio="xMidYMid meet">${ticks}${bars}</svg>
+    </figure>`;
+  }
+
+  function donutChart(items, titulo) {
+    if (!items || !items.length) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos.</p></div>`;
+    const total = items.reduce((a, d) => a + (Number(d.invertido) || 0), 0) || 1;
+    const colors = ['#1f6a5a', '#2f8f7a', '#79b8a6', '#d5a84f', '#7da7c7', '#b7d7cd'];
+    let acc = 0;
+    const r = 62, cx = 100, cy = 90, sw = 26, c = 2 * Math.PI * r;
+    const segs = items.map((d, i) => {
+      const v = (Number(d.invertido) || 0) / total;
+      const dash = v * c;
+      const gap = c - dash;
+      const off = -acc * c;
+      acc += v;
+      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${colors[i % colors.length]}" stroke-width="${sw}" stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"/>`;
+    }).join('');
+    const legend = items.map((d, i) => `<li class="legend-item"><span class="legend-swatch" style="background:${colors[i % colors.length]}"></span>${esc(d.categoría)} <b>${fmt((Number(d.invertido) || 0) / total * 100, 1)}%</b></li>`).join('');
+    return `<figure class="chart"><figcaption>${esc(titulo)}</figcaption>
+      <div class="donut-wrap"><svg viewBox="0 0 200 180" role="img" aria-label="${esc(titulo)}"><g transform="rotate(-90 ${cx} ${cy})">${segs}</g>
+      <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="10" fill="#5f6f6b">Total</text>
+      <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="11" font-weight="700" fill="#18312c">${esc(fmt(total, 0))}</text></svg>
+      <ul class="legend">${legend}</ul></div></figure>`;
+  }
+
+  function formatearFechaHora(valor) {
+    const f = new Date(valor);
+    if (Number.isNaN(f.getTime())) return null;
+    const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const hh = String(f.getHours()).padStart(2, '0');
+    const mm = String(f.getMinutes()).padStart(2, '0');
+    return `${f.getDate()} ${meses[f.getMonth()]} ${f.getFullYear()}, ${hh}:${mm}`;
+  }
+
+  function formatearFechaActual() {
+    const d = new Date();
+    const dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return `${dias[d.getDay()]} ${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function renderFechas() {
+    const meta = (state.data && state.data.meta) || {};
+    const elActual = $('#fecha-actual');
+    if (elActual) elActual.textContent = formatearFechaActual();
+    const elUpd = $('#updated');
+    if (elUpd) elUpd.textContent = formatearFechaHora(meta.actualizado) || 'Corte sin fecha';
+    const elStore = $('#store-id');
+    if (elStore) elStore.textContent = String(meta.usuario ?? state.usuario ?? '—');
+    const elFoot = $('#foot-size');
+    if (elFoot) elFoot.textContent = `${meta.filas ?? (state.data?.productos?.length || 0)} productos · fuente sourse`;
+  }
+
+  function setEstado(msg, kind = 'info') {
+    const el = $('#estado');
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ''; el.className = 'estado'; return; }
+    el.hidden = false;
+    el.textContent = msg;
+    el.className = 'estado ' + (kind === 'error' ? 'is-error' : kind === 'loading' ? 'is-loading' : '');
+  }
+
+  function leerQuery() {
+    const params = new URLSearchParams(location.search);
+    const u = (params.get('u') || '').trim();
+    // Acepta id num?rico legacy y token alfanum?rico (privado).
+    if (u && /^[A-Za-z0-9_-]{1,64}$/.test(u)) state.usuario = u;
+    const hash = (location.hash || '').replace('#', '');
+    if (['ipv', 'hoy', 'panel', 'historico', 'finanzas'].includes(hash)) state.tab = hash;
+  }
+
+  async function cargar() {
+    try {
+      setEstado('Cargando informe…', 'loading');
+      const res = await fetch(`data/informes-${encodeURIComponent(state.usuario)}.json`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`No se encontró el informe "${state.usuario}" (${res.status})`);
+      state.data = await res.json();
+      window.state = state; // depuración local
+
+      renderFechas();
+      // Mantener la fecha actual viva (por si se deja abierto pasada la medianoche).
+      setInterval(() => {
+        const el = $('#fecha-actual');
+        if (el) el.textContent = formatearFechaActual();
+      }, 60000);
+
+      renderKpis();
+      setTab(state.tab);
+      setEstado('');
+      if (performance.mark) performance.mark('visor-listo');
+      comprobarVersion();
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+    } catch (err) {
+      console.error(err);
+      $('#kpis').innerHTML = '';
+      $('#panel').innerHTML = `<div class="empty"><strong>No se pudo cargar el informe</strong><p>${esc(err.message)}</p><p class="mono">Revisa que exista <code>data/informes-${esc(state.usuario)}.json</code> y abre con un servidor local.</p></div>`;
+      setEstado('Sin datos', 'error');
+    }
+  }
+
+  async function comprobarVersion() {
+    try {
+      const res = await fetch('data/version.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const versiones = await res.json();
+      const version = versiones[state.usuario];
+      if (!version || !state.data || version === state.data.meta.version) return;
+      const actualizada = await fetch(
+        `data/informes-${state.usuario}.json?v=${encodeURIComponent(version)}`,
+        { cache: 'no-store' }
+      );
+      if (!actualizada.ok) return;
+      state.data = await actualizada.json();
+      state.categoría = '';
+      renderFechas();
+      renderKpis();
+      render();
+    } catch (_) { /* sin red: se mantiene la copia en caché */ }
+  }
+
+  leerQuery();
+  bindEstaticos();
+  cargar();
+})();

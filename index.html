@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e7c86">
+  <meta name="description" content="Resúmenes RapidCtrl: inventario, movimientos del día y análisis comercial.">
+  <title>RapidCtrl · Resúmenes</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">RC</span>
+        <div class="brand-text">
+          <strong>RapidCtrl</strong>
+          <span>Resúmenes · Local <b id="store-id">—</b></span>
+        </div>
+      </div>
+      <div class="head-dates" aria-live="polite">
+        <div class="head-date-row"><time id="fecha-actual"></time></div>
+        <div class="head-date-row"><span class="head-date-label">Últ. act.</span><time id="updated">Cargando…</time></div>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Vistas del informe">
+      <button class="tab" role="tab" id="tab-ipv" aria-controls="panel" data-tab="ipv" aria-selected="true">IPV</button>
+      <button class="tab" role="tab" id="tab-hoy" aria-controls="panel" data-tab="hoy" aria-selected="false">Hoy</button>
+      <button class="tab" role="tab" id="tab-panel" aria-controls="panel" data-tab="panel" aria-selected="false">Panel</button>
+      <button class="tab" role="tab" id="tab-historico" aria-controls="panel" data-tab="historico" aria-selected="false">Histórico</button>
+      <button class="tab" role="tab" id="tab-finanzas" aria-controls="panel" data-tab="finanzas" aria-selected="false">Finanzas</button>
+    </nav>
+  </header>
+
+  <main id="contenido">
+    <div id="estado" class="estado" hidden></div>
+
+    <section class="kpi-grid" id="kpis" aria-label="Indicadores principales"></section>
+
+    <section id="panel" class="panel" role="tabpanel" aria-labelledby="tab-ipv"></section>
+  </main>
+
+  <footer class="footer">
+    <span>Datos: hoja <code>sourse</code> · generado por RapidCtrl</span>
+    <span id="foot-size"></span>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

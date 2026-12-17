@@ -1,0 +1,20 @@
+{
+  "name": "RapidCtrl · Resúmenes",
+  "short_name": "RapidCtrl",
+  "description": "Inventario, movimientos del día y análisis comercial de RapidCtrl.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f7f8",
+  "theme_color": "#0e7c86",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
