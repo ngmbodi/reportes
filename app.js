@@ -754,16 +754,43 @@
       setEstado('');
       if (performance.mark) performance.mark('visor-listo');
       comprobarVersion();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) comprobarVersion(); });
+      window.addEventListener('focus', () => comprobarVersion());
+      setInterval(comprobarVersion, 5 * 60 * 1000);
 
-      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
-      }
+      registrarSW();
     } catch (err) {
       console.error(err);
       $('#kpis').innerHTML = '';
       $('#panel').innerHTML = `<div class="empty"><strong>No se pudo cargar el informe</strong><p>${esc(err.message)}</p><p class="mono">Revisa que exista <code>data/informes-${esc(state.usuario)}.json</code> y abre con un servidor local.</p></div>`;
       setEstado('Sin datos', 'error');
     }
+  }
+
+  function registrarSW() {
+    if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+    const habiaControlador = !!navigator.serviceWorker.controller;
+    let recargando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!habiaControlador || recargando) return;
+      recargando = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      const pedirActivacion = (worker) => {
+        if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
+      };
+      if (reg.waiting) pedirActivacion(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const nuevo = reg.installing;
+        if (!nuevo) return;
+        nuevo.addEventListener('statechange', () => {
+          if (nuevo.state === 'installed' && navigator.serviceWorker.controller) pedirActivacion(nuevo);
+        });
+      });
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
   }
 
   async function comprobarVersion() {

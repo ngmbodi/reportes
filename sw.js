@@ -1,5 +1,5 @@
-/* App shell + datos en caché: abre sin red tras la primera visita. */
-const VERSION = 'rapidctrl-v33';
+/* App shell + datos en cach?: abre sin red tras la primera visita. */
+const VERSION = 'rapidctrl-v34';
 const SHELL = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const SHELL = [
   './manifest.webmanifest',
   './icon.svg',
 ];
+const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,12 +27,16 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // version.json debe ser siempre reciente; es el único acceso a red por visita.
+  // version.json debe ser siempre reciente; es el ?nico acceso a red por visita.
   if (url.pathname.endsWith('/version.json')) {
     event.respondWith(
       fetch(event.request)
@@ -45,19 +50,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (event.request.mode === 'navigate') {
+  // App shell: network-first para que los cambios de UI se vean r?pido.
+  if (event.request.mode === 'navigate' || SHELL_PATHS.has(url.pathname)) {
     event.respondWith(
       fetch(event.request)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put('./index.html', copy));
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(event.request.mode === 'navigate' ? './index.html' : event.request, copy));
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(event.request).then((r) => r || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)))
     );
     return;
   }
 
+  // Datos/otros: cache-first con actualizaci?n en segundo plano.
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) {
