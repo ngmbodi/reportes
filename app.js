@@ -109,7 +109,8 @@
 
     const totalFila = (mon) => metodos.reduce((s, m) => s + (mapa[mon + '|' + m.toLowerCase()] || 0), 0);
     const totalCol = (m) => monedas.reduce((s, mon) => s + (mapa[mon + '|' + m.toLowerCase()] || 0), 0);
-    const granTotal = monedas.reduce((s, mon) => s + totalFila(mon), 0);
+    const unaMoneda = monedas.length === 1;
+    const granTotal = unaMoneda ? totalFila(monedas[0]) : 0;
 
     const head = `<tr><th>Moneda</th>${metodos.map((m) => `<th>${esc(m)}</th>`).join('')}<th>Total</th></tr>`;
     const body = monedas.map((mon) => {
@@ -121,11 +122,16 @@
       return `<tr><td>${esc(mon)}</td>${celdas}<td class="pay-cell-total">${tf ? fmt(tf) : '?'}</td></tr>`;
     }).join('');
 
-    const footCeldas = metodos.map((m) => {
-      const v = totalCol(m);
-      return `<td>${v ? fmt(v) : '?'}</td>`;
-    }).join('');
-    const foot = `<tr class="pay-total"><td>Total</td>${footCeldas}<td>${granTotal ? fmt(granTotal) : '?'}</td></tr>`;
+    // Totales por columna solo cuando hay una moneda (evita mezclar monedas distintas).
+    const foot = unaMoneda
+      ? (() => {
+          const footCeldas = metodos.map((m) => {
+            const v = totalCol(m);
+            return `<td>${v ? fmt(v) : '?'}</td>`;
+          }).join('');
+          return `<tr class="pay-total"><td>Total</td>${footCeldas}<td>${granTotal ? fmt(granTotal) : '?'}</td></tr>`;
+        })()
+      : '';
 
     // Total general: equivalencia en CUP (fuente: sumaTotal/efectivo del corte).
     const totalCup = Number((caja && (caja.hoy?.sumaTotal ?? caja.hoy?.efectivo ?? caja.ipv?.sumaTotal ?? caja.ipv?.efectivo)) ?? kpis.sumaTotal ?? kpis.efectivo ?? 0) || 0;
@@ -135,7 +141,7 @@
       <table class="pay-matrix">
         <thead>${head}</thead>
         <tbody>${body}</tbody>
-        <tfoot>${foot}</tfoot>
+        ${foot ? `<tfoot>${foot}</tfoot>` : ''}
       </table>
       <p class="pay-summary-total">Total general (equiv. CUP): <strong>${fmt(totalCup)} CUP</strong></p>
     </article>`;
