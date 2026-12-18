@@ -55,17 +55,18 @@
     const filas = [];
     const visto = new Set();
     const pushFila = (metodo, moneda, total) => {
-      const m = String(moneda || meta.moneda || 'CUP').toUpperCase();
-      const key = metodo + '|' + m;
+      const mon = String(moneda || meta.moneda || 'CUP').toUpperCase();
+      const met = String(metodo || 'Efectivo').trim() || 'Efectivo';
+      const key = met.toLowerCase() + '|' + mon;
       if (visto.has(key)) return;
       visto.add(key);
-      filas.push({ metodo, moneda: m, total: Number(total) || 0 });
+      filas.push({ metodo: met, moneda: mon, total: Number(total) || 0 });
     };
 
     if (caja && Array.isArray(caja.pagos) && caja.pagos.length) {
       caja.pagos.forEach((p) => pushFila(p.metodo || 'Efectivo', p.moneda || meta.moneda, p.total));
     } else {
-      // Sin desglose por método en la fuente: se muestra el efectivo del corte.
+      // Sin desglose por m?todo en la fuente: se muestra el efectivo del corte.
       const cajaHoy = (caja && (caja.hoy || caja.ipv)) || {};
       const monedaCaja = cajaHoy.moneda || meta.moneda || 'CUP';
       pushFila('Efectivo', monedaCaja, cajaHoy.efectivo ?? kpis.efectivo ?? kpis.sumaTotal);
@@ -75,36 +76,56 @@
       ? filas
       : [{ metodo: 'Efectivo', moneda: (meta.moneda || 'CUP').toUpperCase(), total: Number(kpis.efectivo) || 0 }];
 
-    // Si todo el desglose está en una sola moneda, se omite la columna para ahorrar ancho.
-    const monedas = [...new Set(rows.map((f) => f.moneda))];
-    const unaMoneda = monedas.length === 1;
-    const baseTitulo = unaMoneda ? `Resumen de pago · ${monedas[0]}` : 'Resumen de pago';
+    // Matriz: filas = monedas, columnas = m?todos de pago.
+    const ordenMonedas = ['CUP', 'USD', 'EURO', 'MLC'];
+    const monedas = [...new Set(rows.map((f) => f.moneda))].sort((a, b) => {
+      const ia = ordenMonedas.indexOf(a);
+      const ib = ordenMonedas.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+    });
+
+    const ordenMetodos = ['efectivo', 'transferencia', 'transf', 'mixto'];
+    const metodos = [];
+    rows.forEach((f) => {
+      if (!metodos.some((m) => m.toLowerCase() === f.metodo.toLowerCase())) metodos.push(f.metodo);
+    });
+    metodos.sort((a, b) => {
+      const na = a.toLowerCase();
+      const nb = b.toLowerCase();
+      const ia = ordenMetodos.findIndex((m) => na === m || na.startsWith(m));
+      const ib = ordenMetodos.findIndex((m) => nb === m || nb.startsWith(m));
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b, 'es');
+    });
+
+    const mapa = {};
+    rows.forEach((f) => {
+      const k = f.moneda + '|' + f.metodo.toLowerCase();
+      mapa[k] = (mapa[k] || 0) + (Number(f.total) || 0);
+    });
+
     const idsHoy = new Set(state.data.agregados?.hoyIds || []);
     const conMovimiento = state.data.productos.filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto)).length;
-    const titulo = state.tab === 'hoy' ? `${baseTitulo} (${conMovimiento} productos con movimiento)` : baseTitulo;
-    const head = unaMoneda
-      ? '<tr><th>Método</th><th>Total</th></tr>'
-      : '<tr><th>Método</th><th>Moneda</th><th>Total</th></tr>';
-    const body = rows.map((f) => (unaMoneda
-      ? `<tr><td>${esc(f.metodo)}</td><td>${fmt(f.total)}</td></tr>`
-      : `<tr><td>${esc(f.metodo)}</td><td>${esc(f.moneda)}</td><td>${fmt(f.total)}</td></tr>`)).join('');
+    const titulo = state.tab === 'hoy' ? `Resumen de pago (${conMovimiento} productos con movimiento)` : 'Resumen de pago';
 
-    const totalesPorMoneda = {};
-    rows.forEach((f) => {
-      totalesPorMoneda[f.moneda] = (totalesPorMoneda[f.moneda] || 0) + (Number(f.total) || 0);
-    });
-    const totalGeneral = rows.reduce((suma, f) => suma + (Number(f.total) || 0), 0);
-    const footer = unaMoneda
-      ? `<tr class="pay-total"><td>Total</td><td>${fmt(totalGeneral)}</td></tr>`
-      : monedas.map((m) => `<tr class="pay-total"><td>Total ${esc(m)}</td><td>${esc(m)}</td><td>${fmt(totalesPorMoneda[m] || 0)}</td></tr>`).join('');
+    const head = `<tr><th>Moneda</th>${metodos.map((m) => `<th>${esc(m)}</th>`).join('')}</tr>`;
+    const body = monedas.map((mon) => {
+      const celdas = metodos.map((m) => {
+        const v = mapa[mon + '|' + m.toLowerCase()] || 0;
+        return `<td>${v ? fmt(v) : '?'}</td>`;
+      }).join('');
+      return `<tr><td>${esc(mon)}</td>${celdas}</tr>`;
+    }).join('');
+
+    // Total general: equivalencia en CUP (fuente: sumaTotal/efectivo del corte).
+    const totalCup = Number((caja && (caja.hoy?.sumaTotal ?? caja.hoy?.efectivo ?? caja.ipv?.sumaTotal ?? caja.ipv?.efectivo)) ?? kpis.sumaTotal ?? kpis.efectivo ?? 0) || 0;
 
     return `<article class="pay-summary" aria-label="Resumen de pago">
       <p class="pay-summary-title">${esc(titulo)}</p>
       <table>
         <thead>${head}</thead>
         <tbody>${body}</tbody>
-        <tfoot>${footer}</tfoot>
       </table>
+      <p class="pay-summary-total">Total general (equiv. CUP): <strong>${fmt(totalCup)} CUP</strong></p>
     </article>`;
   }
 
