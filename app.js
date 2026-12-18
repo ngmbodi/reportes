@@ -133,8 +133,8 @@
         })()
       : '';
 
-    // Total general: equivalencia en CUP (fuente: sumaTotal/efectivo del corte).
-    const totalCup = Number((caja && (caja.hoy?.sumaTotal ?? caja.hoy?.efectivo ?? caja.ipv?.sumaTotal ?? caja.ipv?.efectivo)) ?? kpis.sumaTotal ?? kpis.efectivo ?? 0) || 0;
+    // Total general: suma de la columna Total.
+    const totalGeneral = monedas.reduce((s, mon) => s + totalFila(mon), 0);
 
     return `<article class="pay-summary" aria-label="Resumen de pago">
       <p class="pay-summary-title">${esc(titulo)}</p>
@@ -143,7 +143,7 @@
         <tbody>${body}</tbody>
         ${foot ? `<tfoot>${foot}</tfoot>` : ''}
       </table>
-      <p class="pay-summary-total">Total general (equiv. CUP): <strong>${fmt(totalCup)} CUP</strong></p>
+      <p class="pay-summary-total">Total general: <strong>${fmt(totalGeneral)}${unaMoneda ? ' ' + esc(monedas[0]) : ''}</strong></p>
     </article>`;
   }
 
