@@ -178,12 +178,12 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--s4) var(--s4) var(--s8)
 .kpi-grid.kpi-grid-single { grid-template-columns: minmax(0, 260px); margin-bottom: var(--s3); gap: var(--s2); }
 
 /* Resumen de pago */
-.pay-summary { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; min-width: 0; grid-column: 1 / -1; max-width: 640px; width: 100%; overflow-x: auto; }
+.pay-summary { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; min-width: 0; grid-column: 1 / -1; max-width: 680px; width: 100%; overflow-x: auto; }
 .pay-summary-title { font-size: 11px; color: var(--muted); margin: 0 0 6px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-.pay-summary table { width: 100%; min-width: 340px; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
-.pay-summary th, .pay-summary td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pay-summary table { width: 100%; min-width: 360px; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+.pay-summary th, .pay-summary td { padding: 6px 6px; border-bottom: 1px solid var(--border); text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pay-summary th { color: var(--muted); font-weight: 600; font-size: 10px; }
-.pay-summary th:first-child, .pay-summary td:first-child { text-align: left; width: 18%; }
+.pay-summary th:first-child, .pay-summary td:first-child { text-align: left; padding-left: 2px; }
 .pay-summary tr:last-child td { border-bottom: 0; }
 .pay-summary .pay-total td { font-weight: 700; color: var(--ink); border-top: 1px solid var(--border-strong); padding-top: 6px; }
 .pay-summary .pay-cell-total, .pay-summary thead th:last-child { font-weight: 700; color: var(--ink); }
