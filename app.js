@@ -107,23 +107,35 @@
     const conMovimiento = state.data.productos.filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto)).length;
     const titulo = state.tab === 'hoy' ? `Resumen de pago (${conMovimiento} productos con movimiento)` : 'Resumen de pago';
 
-    const head = `<tr><th>Moneda</th>${metodos.map((m) => `<th>${esc(m)}</th>`).join('')}</tr>`;
+    const totalFila = (mon) => metodos.reduce((s, m) => s + (mapa[mon + '|' + m.toLowerCase()] || 0), 0);
+    const totalCol = (m) => monedas.reduce((s, mon) => s + (mapa[mon + '|' + m.toLowerCase()] || 0), 0);
+    const granTotal = monedas.reduce((s, mon) => s + totalFila(mon), 0);
+
+    const head = `<tr><th>Moneda</th>${metodos.map((m) => `<th>${esc(m)}</th>`).join('')}<th>Total</th></tr>`;
     const body = monedas.map((mon) => {
       const celdas = metodos.map((m) => {
         const v = mapa[mon + '|' + m.toLowerCase()] || 0;
         return `<td>${v ? fmt(v) : '?'}</td>`;
       }).join('');
-      return `<tr><td>${esc(mon)}</td>${celdas}</tr>`;
+      const tf = totalFila(mon);
+      return `<tr><td>${esc(mon)}</td>${celdas}<td class="pay-cell-total">${tf ? fmt(tf) : '?'}</td></tr>`;
     }).join('');
+
+    const footCeldas = metodos.map((m) => {
+      const v = totalCol(m);
+      return `<td>${v ? fmt(v) : '?'}</td>`;
+    }).join('');
+    const foot = `<tr class="pay-total"><td>Total</td>${footCeldas}<td>${granTotal ? fmt(granTotal) : '?'}</td></tr>`;
 
     // Total general: equivalencia en CUP (fuente: sumaTotal/efectivo del corte).
     const totalCup = Number((caja && (caja.hoy?.sumaTotal ?? caja.hoy?.efectivo ?? caja.ipv?.sumaTotal ?? caja.ipv?.efectivo)) ?? kpis.sumaTotal ?? kpis.efectivo ?? 0) || 0;
 
     return `<article class="pay-summary" aria-label="Resumen de pago">
       <p class="pay-summary-title">${esc(titulo)}</p>
-      <table>
+      <table class="pay-matrix">
         <thead>${head}</thead>
         <tbody>${body}</tbody>
+        <tfoot>${foot}</tfoot>
       </table>
       <p class="pay-summary-total">Total general (equiv. CUP): <strong>${fmt(totalCup)} CUP</strong></p>
     </article>`;

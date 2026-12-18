@@ -180,12 +180,14 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--s4) var(--s4) var(--s8)
 /* Resumen de pago */
 .pay-summary { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 12px; min-width: 0; grid-column: 1 / -1; max-width: 420px; }
 .pay-summary-title { font-size: 11px; color: var(--muted); margin: 0 0 6px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-.pay-summary table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.pay-summary th, .pay-summary td { padding: 4px 0; border-bottom: 1px solid var(--border); text-align: left; }
+.pay-summary table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
+.pay-summary th, .pay-summary td { padding: 5px 4px; border-bottom: 1px solid var(--border); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pay-summary th { color: var(--muted); font-weight: 600; font-size: 10px; }
-.pay-summary td:last-child, .pay-summary th:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pay-summary th:first-child, .pay-summary td:first-child { text-align: left; width: 72px; }
+.pay-summary th:not(:first-child), .pay-summary td:not(:first-child) { width: 1%; }
 .pay-summary tr:last-child td { border-bottom: 0; }
-.pay-summary .pay-total td { font-weight: 700; color: var(--ink); border-top: 1px solid var(--border-strong); padding-top: 5px; }
+.pay-summary .pay-total td { font-weight: 700; color: var(--ink); border-top: 1px solid var(--border-strong); padding-top: 6px; }
+.pay-summary .pay-cell-total, .pay-summary thead th:last-child { font-weight: 700; color: var(--ink); }
 .pay-summary-total { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--border-strong); font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .pay-summary-total strong { color: var(--ink); font-size: 12px; }
 .kpi-accent { border-left: 3px solid var(--accent); }
