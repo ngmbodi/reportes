@@ -89,11 +89,21 @@
       ? `<tr><td>${esc(f.metodo)}</td><td>${fmt(f.total)}</td></tr>`
       : `<tr><td>${esc(f.metodo)}</td><td>${esc(f.moneda)}</td><td>${fmt(f.total)}</td></tr>`)).join('');
 
+    const totalesPorMoneda = {};
+    rows.forEach((f) => {
+      totalesPorMoneda[f.moneda] = (totalesPorMoneda[f.moneda] || 0) + (Number(f.total) || 0);
+    });
+    const totalGeneral = rows.reduce((suma, f) => suma + (Number(f.total) || 0), 0);
+    const footer = unaMoneda
+      ? `<tr class="pay-total"><td>Total</td><td>${fmt(totalGeneral)}</td></tr>`
+      : monedas.map((m) => `<tr class="pay-total"><td>Total ${esc(m)}</td><td>${esc(m)}</td><td>${fmt(totalesPorMoneda[m] || 0)}</td></tr>`).join('');
+
     return `<article class="pay-summary" aria-label="Resumen de pago">
       <p class="pay-summary-title">${esc(titulo)}</p>
       <table>
         <thead>${head}</thead>
         <tbody>${body}</tbody>
+        <tfoot>${footer}</tfoot>
       </table>
     </article>`;
   }
