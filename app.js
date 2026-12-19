@@ -38,7 +38,9 @@
     ['inicioTurno', 'Inicio del día', 'num'], ['final', 'Final', 'num'],
     ['app', 'APP', 'num'], ['hoyC', 'Compra', 'num'],
     ['hoyV', 'Venta', 'num'], ['hoyB', 'Baja', 'num'],
-    ['precio', 'Precio', 'num'], ['impV', 'ImporteV', 'num'],
+    ['precio', 'Precio', 'num'], ['costo', 'Costo', 'num'],
+    ['impV', 'ImporteV', 'num'], ['impC', 'ImporteC', 'num'],
+    ['costoH', 'CostoH', 'num'], ['ganancia', 'Ganancia', 'num'],
     ['alerta', 'Alerta', ''],
   ];
 
@@ -258,7 +260,14 @@
       const tds = visibles.map(([key, , tipo]) => {
         let valor = p[key];
         if (tipo === 'num') {
-          valor = fmt(valor, ['precio', 'costo', 'impV', 'impC', 'costoH', 'importeTotalV', 'costoTotalV', 'ganancia', 'invertido'].includes(key) ? 2 : 0);
+          const decimales = ['precio', 'costo', 'impV', 'impC', 'costoH', 'importeTotalV', 'costoTotalV', 'ganancia', 'invertido'].includes(key) ? 2 : 0;
+          if (key === 'ganancia') {
+            const n = Number(valor) || 0;
+            const cls = n > 0 ? 'delta-up' : n < 0 ? 'delta-down' : '';
+            valor = `<span class="${cls}">${fmt(n, decimales)}</span>`;
+          } else {
+            valor = fmt(valor, decimales);
+          }
         } else if (key === 'producto') {
           valor = balancearNombre(p.producto);
         } else if (key === 'categoría') {
