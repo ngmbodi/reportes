@@ -301,7 +301,10 @@
     const cols = esHoy ? HOY_COLS : IPV_COLS;
     const idsHoy = esHoy ? new Set(state.data.agregados.hoyIds || []) : null;
     const base = esHoy
-      ? state.data.productos.filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto))
+      ? state.data.productos
+          .filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto))
+          // CostoH = cantidad vendida hoy × costo unitario.
+          .map((p) => ({ ...p, costoH: (Number(p.hoyV) || 0) * (Number(p.costo) || 0) }))
       : state.data.productos;
     const q = normalizar(state.busqueda);
     const filas = base.filter((p) => !q || normalizar(p.producto).includes(q) || String(p.codigo).includes(q));
