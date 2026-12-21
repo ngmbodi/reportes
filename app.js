@@ -23,6 +23,7 @@
   ));
   const fmt = (n, d = 2) => d === 0 ? nf0.format(Number(n) || 0) : nf2.format(Number(n) || 0);
   const money = (n, moneda) => `${fmt(n)} ${esc(moneda || '')}`.trim();
+  const money0 = (n, moneda) => `${fmt(n, 0)} ${esc(moneda || '')}`.trim();
   const normalizar = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
   const IPV_COLS = [
@@ -168,10 +169,10 @@
       const gananciaHoy = productos.reduce((a, p) => a + (Number(p.gananciaT ?? p.ganancia) || 0), 0);
       el.className = 'kpi-grid kpi-grid-compact';
       el.innerHTML =
-        kpi('Invertido', money(kpis.invertido, meta.moneda), 'Capital en existencia', false, true) +
-        kpi('Por ingresar', money(porIngresar, meta.moneda), 'Existencia × precio', false, true) +
-        kpi('Proyecto de ganancia', money(proyectoGanancia, meta.moneda), 'Si se vende lo existente', false, true) +
-        kpi('Ganancia total de hoy', money(gananciaHoy, meta.moneda), 'Ganancia registrada en el corte', true, true) +
+        kpi('Invertido', money0(kpis.invertido, meta.moneda), 'Capital en existencia', false, true) +
+        kpi('Por ingresar', money0(porIngresar, meta.moneda), 'Existencia × precio', false, true) +
+        kpi('Proyecto de ganancia', money0(proyectoGanancia, meta.moneda), 'Si se vende lo existente', false, true) +
+        kpi('Ganancia total de hoy', money0(gananciaHoy, meta.moneda), 'Ganancia registrada en el corte', true, true) +
         resumenPago();
       return;
     }
