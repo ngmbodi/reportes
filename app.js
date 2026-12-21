@@ -509,7 +509,7 @@
       <section class="card"><div class="card-body">
         <h2 class="section-title">Visualizaciones</h2>
         <div class="chart-grid">
-          ${barChart(agregados.porCategoria, 'ingresos', 'Ingresos por categoría')}
+          ${barChart(agregados.porCategoria, 'ingresos', 'Ingresos por categoría', { rotar: true })}
           ${barChart(state.data.series.diario, 'ingreso', 'Ingresos por día')}
           ${barChart(top, 'ingreso', 'Top 10 productos por ingresos')}
           ${donutChart(agregados.porCategoria, 'Capital invertido por categoría')}
@@ -665,23 +665,30 @@
   }
 
   // Gráficas SVG (sin librerías externas).
-  function barChart(items, key, titulo) {
+  function barChart(items, key, titulo, opts = {}) {
     if (!items || !items.length) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos.</p></div>`;
-    const w = 360, h = 210, pad = { t: 14, r: 10, b: 44, l: 44 };
+    const rotar = !!opts.rotar;
+    const w = 360, h = rotar ? 240 : 210, pad = { t: 14, r: 10, b: rotar ? 82 : 44, l: 44 };
     const vals = items.map((d) => Number(d[key]) || 0);
     const max = Math.max(...vals, 1);
     const innerW = w - pad.l - pad.r;
     const innerH = h - pad.t - pad.b;
-    const bw = innerW / Math.max(items.length, 1) - 8;
+    const paso = innerW / Math.max(items.length, 1);
+    const bw = paso - 8;
     const bars = items.map((d, i) => {
       const v = Number(d[key]) || 0;
       const bh = (v / max) * innerH;
-      const x = pad.l + i * (innerW / Math.max(items.length, 1)) + 4;
+      const x = pad.l + i * paso + 4;
       const y = pad.t + innerH - bh;
-      const label = String(d.label || d.categoria || d.producto || d.fecha || '').slice(0, 8);
+      const cx = x + bw / 2;
+      const etiqueta = String(d.label || d.categoria || d.producto || d.fecha || '');
+      const label = rotar ? etiqueta : etiqueta.slice(0, 8);
+      const texto = rotar
+        ? `<text x="${cx.toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="end" font-size="9" fill="#5f6f6b" transform="rotate(-45 ${cx.toFixed(1)} ${(h - 8).toFixed(1)})">${esc(label)}</text>`
+        : `<text x="${cx.toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" font-size="9" fill="#5f6f6b">${esc(label)}</text>`;
       return `<g>
         <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bw, 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="#1f6a5a" opacity="0.88"/>
-        <text x="${(x + bw / 2).toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" font-size="9" fill="#5f6f6b">${esc(label)}</text>
+        ${texto}
       </g>`;
     }).join('');
     const ticks = [0, 0.5, 1].map((t) => {
