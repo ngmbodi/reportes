@@ -35,7 +35,7 @@
   ];
   const HOY_COLS = [
     ['categoría', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
-    ['inicioTurno', 'Inicio del día', 'num'], ['final', 'Final', 'num'],
+    ['inicioPA', 'Inicio del día', 'num'], ['final', 'Final', 'num'],
     ['app', 'APP', 'num'], ['hoyCT', 'Compra', 'num'],
     ['hoyVT', 'Venta', 'num'], ['hoyBT', 'Baja', 'num'],
     ['precio', 'Precio', 'num'], ['costo', 'Costo', 'num'],
@@ -303,9 +303,10 @@
     const base = esHoy
       ? state.data.productos
           .filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto))
-          // HoyCT/HoyVT/HoyBT: si el JSON aún no los trae, cae a HoyC/HoyV/HoyB.
+          // HoyCT/HoyVT/HoyBT e InicioPA: si el JSON aún no los trae, cae a HoyC/HoyV/HoyB e inicioTurno.
           .map((p) => ({
             ...p,
+            inicioPA: p.inicioPA ?? p.inicioTurno ?? 0,
             hoyCT: p.hoyCT ?? p.hoyC ?? 0,
             hoyVT: p.hoyVT ?? p.hoyV ?? 0,
             hoyBT: p.hoyBT ?? p.hoyB ?? 0,
