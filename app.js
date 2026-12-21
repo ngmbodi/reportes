@@ -394,11 +394,93 @@
     return `<div class="table-scroll"><table class="data-table" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
+  // Tabla de un bloque histórico por meses (cantidad o importe), tal como viene de sourse.
+  function tablaMeses(titulo, datos, campo, campoTotal, moneda) {
+    const meses = Array.isArray(datos.meses) ? datos.meses : [];
+    const filas = Array.isArray(datos.filas) ? datos.filas : [];
+    const esImporte = campo === 'importe';
+    const subtitulo = esImporte && moneda ? ` <span class="hist-meses-moneda">(${esc(moneda)})</span>` : '';
+    if (!filas.length) {
+      return `<div class="hist-meses-col">
+        <h3 class="section-title">${esc(titulo)}${subtitulo}</h3>
+        <div class="empty"><strong>Sin datos</strong><p>No hay movimientos en este corte.</p></div>
+      </div>`;
+    }
+    const head = `<tr>
+      <th scope="col">Producto</th>
+      <th scope="col">Código</th>
+      ${meses.map((m) => `<th scope="col" class="num mes-col">${esc(m)}</th>`).join('')}
+      <th scope="col" class="num col-total">Total</th>
+    </tr>`;
+    const body = filas.map((f) => {
+      const vals = Array.isArray(f[campo]) ? f[campo] : [];
+      const celdas = meses.map((_, i) => {
+        const v = Number(vals[i]) || 0;
+        return v
+          ? `<td class="num">${fmt(v, 0)}</td>`
+          : `<td class="num cero" aria-label="sin movimiento">·</td>`;
+      }).join('');
+      const total = Number(f[campoTotal]) || 0;
+      return `<tr>
+        <td class="prod-cell">${esc(f.producto)}</td>
+        <td class="mono">${esc(f.codigo)}</td>
+        ${celdas}
+        <td class="num total-col">${fmt(total, 0)}</td>
+      </tr>`;
+    }).join('');
+    return `<div class="hist-meses-col">
+      <h3 class="section-title">${esc(titulo)}${subtitulo}</h3>
+      <div class="table-scroll">
+        <table class="data-table hist-meses-table" style="--tz:${state.zoom.toFixed(2)}">
+          <thead>${head}</thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }
+
   function vistaHistorico() {
-    const { ventas, compras, bajas, series } = state.data;
+    const { ventas, compras, bajas, series, meta } = state.data;
     const botones = [['ventas', 'Ventas'], ['compras', 'Compras'], ['bajas', 'Bajas'], ['diario', 'Por día']]
       .map(([k, l]) => `<button type="button" class="seg-btn${state.subHistorico === k ? ' is-active' : ''}" data-hist="${k}" aria-pressed="${state.subHistorico === k}">${l}</button>`).join('');
+    const cabecera = (texto) => `<div class="card-head"><div><h2>Histórico y movimientos</h2>
+          <p>${texto}</p></div>
+          <div class="segmented" role="group" aria-label="Tipo de histórico">${botones}</div>
+        </div>`;
 
+    if (state.subHistorico === 'diario') {
+      const colsDiario = [
+        ['fecha', 'Fecha'], ['ingreso', 'Ingreso'], ['costo', 'Costo'], ['ganancia', 'Ganancia'],
+      ];
+      return `
+      <section class="card">
+        ${cabecera('Ingresos, costo y ganancia por día del corte.')}
+        <div class="card-body card-body--flush">${tablaSimple(series.diario || [], colsDiario, 'Movimientos')}</div>
+      </section>`;
+    }
+
+    const actual = ({ ventas, compras, bajas })[state.subHistorico] || ventas;
+    const titulos = ({
+      ventas: ['Cantidad vendida', 'Importe de ventas'],
+      compras: ['Cantidad comprada', 'Importe de compras'],
+      bajas: ['Cantidad de bajas', 'Importe de bajas'],
+    })[state.subHistorico] || ['Cantidad', 'Importe'];
+
+    // Formato nuevo: { meses: [...], filas: [{producto, codigo, cantidad[], importe[], totalCantidad, totalImporte}] }
+    if (actual && !Array.isArray(actual) && Array.isArray(actual.filas)) {
+      return `
+      <section class="card card-historico">
+        ${cabecera('Cantidad e importe por producto y mes, tomados de <code>sourse</code> (año actual).')}
+        <div class="card-body">
+          <div class="hist-meses-grid">
+            ${tablaMeses(`${titulos[0]} por meses`, actual, 'cantidad', 'totalCantidad', '')}
+            ${tablaMeses(`${titulos[1]} por meses`, actual, 'importe', 'totalImporte', meta.moneda)}
+          </div>
+        </div>
+      </section>`;
+    }
+
+    // Compatibilidad con el JSON anterior (lista plana).
     const mapa = {
       ventas: { filas: ventas, cols: [
         ['producto', 'Producto'], ['codigo', 'Código'], ['mes', 'Mes'],
@@ -411,19 +493,12 @@
       bajas: { filas: bajas, cols: [
         ['producto', 'Producto'], ['cantidad', 'Cantidad'], ['importe', 'Importe'],
       ] },
-      diario: { filas: series.diario, cols: [
-        ['fecha', 'Fecha'], ['ingreso', 'Ingreso'], ['costo', 'Costo'], ['ganancia', 'Ganancia'],
-      ] },
     };
-    const actual = mapa[state.subHistorico] || mapa.ventas;
-
+    const viejo = mapa[state.subHistorico] || mapa.ventas;
     return `
       <section class="card">
-        <div class="card-head"><div><h2>Histórico y movimientos</h2>
-          <p>Registros del período del corte. La fuente solo expone el total agregado, no un historial largo.</p></div>
-          <div class="segmented" role="group" aria-label="Tipo de histórico">${botones}</div>
-        </div>
-        <div class="card-body card-body--flush">${tablaSimple(actual.filas, actual.cols, 'Movimientos')}</div>
+        ${cabecera('Registros del período del corte. Actualiza la publicación para ver el desglose por meses.')}
+        <div class="card-body card-body--flush">${tablaSimple(viejo.filas || [], viejo.cols, 'Movimientos')}</div>
       </section>`;
   }
 

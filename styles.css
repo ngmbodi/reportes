@@ -565,6 +565,26 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
   .card-panel-charts .section-title { padding-left: 8px; padding-right: 8px; }
   .card-panel-charts .chart { margin-left: 0; margin-right: 0; }
 }
+/* Histórico: dos tablas por subpestaña (cantidad e importe por meses) */
+.hist-meses-grid { display: grid; grid-template-columns: 1fr; gap: var(--s4); align-items: start; }
+@media (min-width: 900px) { .hist-meses-grid { grid-template-columns: 1fr 1fr; } }
+.hist-meses-col { min-width: 0; }
+.hist-meses-col .section-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.hist-meses-moneda { font-size: 11px; font-weight: 500; color: var(--muted); }
+.hist-meses-col .table-scroll {
+  max-height: max(300px, calc(100vh - var(--head-h, 104px) - 190px));
+  max-height: max(300px, calc(100dvh - var(--head-h, 104px) - 190px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.hist-meses-table thead th.mes-col { max-width: none; min-width: 44px; text-transform: none; }
+.hist-meses-table thead th.col-total { max-width: none; min-width: 64px; }
+.hist-meses-table td.cero { color: var(--muted); opacity: .45; }
+.hist-meses-table td.total-col { font-weight: 650; }
+.hist-meses-table td.prod-cell { position: sticky; left: 0; z-index: 2; background: var(--surface); }
+.hist-meses-table thead th:first-child { position: sticky; left: 0; z-index: 5; background: var(--surface-2); }
+.hist-meses-table td.mono { white-space: nowrap; }
+
 @media (max-width: 700px) {
   .field-search input { min-width: 0; width: 100%; }
   .table-tools, .table-tools-left { width: 100%; }
