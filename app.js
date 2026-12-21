@@ -165,7 +165,7 @@
     if (state.tab === 'hoy') {
       const porIngresar = productos.reduce((a, p) => a + (Number(p.final) || 0) * (Number(p.precio) || 0), 0);
       const proyectoGanancia = productos.reduce((a, p) => a + (Number(p.final) || 0) * ((Number(p.precio) || 0) - (Number(p.costo) || 0)), 0);
-      const gananciaHoy = Number(kpis.gananciaHoy) || 0;
+      const gananciaHoy = productos.reduce((a, p) => a + (Number(p.gananciaT ?? p.ganancia) || 0), 0);
       el.className = 'kpi-grid kpi-grid-compact';
       el.innerHTML =
         kpi('Invertido', money(kpis.invertido, meta.moneda), 'Capital en existencia', false, true) +
