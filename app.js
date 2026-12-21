@@ -40,7 +40,7 @@
     ['hoyVT', 'Venta', 'num'], ['hoyBT', 'Baja', 'num'],
     ['precio', 'Precio', 'num'], ['costo', 'Costo', 'num'],
     ['impVT', 'ImporteV', 'num'], ['impCT', 'ImporteC', 'num'],
-    ['costoH', 'CostoH', 'num'], ['ganancia', 'Ganancia', 'num'],
+    ['costoH', 'CostoH', 'num'], ['gananciaT', 'Ganancia', 'num'],
     ['alerta', 'Alerta', ''],
   ];
 
@@ -260,8 +260,8 @@
       const tds = visibles.map(([key, , tipo]) => {
         let valor = p[key];
         if (tipo === 'num') {
-          const decimales = ['precio', 'costo', 'impV', 'impC', 'costoH', 'importeTotalV', 'costoTotalV', 'ganancia', 'invertido'].includes(key) ? 2 : 0;
-          if (key === 'ganancia') {
+          const decimales = ['precio', 'costo', 'impV', 'impC', 'costoH', 'importeTotalV', 'costoTotalV', 'ganancia', 'gananciaT', 'invertido'].includes(key) ? 2 : 0;
+          if (key === 'ganancia' || key === 'gananciaT') {
             const n = Number(valor) || 0;
             const cls = n > 0 ? 'delta-up' : n < 0 ? 'delta-down' : '';
             valor = `<span class="${cls}">${fmt(n, decimales)}</span>`;
@@ -312,6 +312,7 @@
             hoyBT: p.hoyBT ?? p.hoyB ?? 0,
             impVT: p.impVT ?? p.impV ?? 0,
             impCT: p.impCT ?? p.impC ?? 0,
+            gananciaT: p.gananciaT ?? p.ganancia ?? 0,
           }))
       : state.data.productos;
     const q = normalizar(state.busqueda);

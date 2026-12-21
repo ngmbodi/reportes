@@ -1,5 +1,5 @@
 /* App shell + datos en cach?: abre sin red tras la primera visita. */
-const VERSION = 'rapidctrl-v42';
+const VERSION = 'rapidctrl-v43';
 const SHELL = [
   './',
   './index.html',
