@@ -1,5 +1,5 @@
 /* App shell + datos en cach?: abre sin red tras la primera visita. */
-const VERSION = 'rapidctrl-v46';
+const VERSION = 'rapidctrl-v47';
 const SHELL = [
   './',
   './index.html',
@@ -50,10 +50,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell: network-first para que los cambios de UI se vean r?pido.
+  // App shell: network-first (sin caché HTTP) para que los cambios de UI se vean rápido.
   if (event.request.mode === 'navigate' || SHELL_PATHS.has(url.pathname)) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'reload' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
