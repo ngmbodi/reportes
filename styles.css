@@ -584,6 +584,17 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
 .hist-meses-table td.prod-cell { position: sticky; left: 0; z-index: 2; background: var(--surface); }
 .hist-meses-table thead th:first-child { position: sticky; left: 0; z-index: 5; background: var(--surface-2); }
 .hist-meses-table td.mono { white-space: nowrap; }
+/* Histórico > Por día: resumen del mes actual, mes anterior y año actual (BE:BI) */
+.hist-resumenes { display: flex; flex-direction: column; gap: var(--s5, 24px); }
+.hist-resumen { min-width: 0; }
+.hist-resumen .table-scroll {
+  max-height: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.hist-resumen-table th.num, .hist-resumen-table td.num { text-align: right; }
+.hist-resumen-total td { font-weight: 650; background: var(--surface-2); }
+.hist-resumen-total td.total-col { font-weight: 650; }
 
 @media (max-width: 700px) {
   .field-search input { min-width: 0; width: 100%; }

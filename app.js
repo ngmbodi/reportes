@@ -394,6 +394,32 @@
     return `<div class="table-scroll"><table class="data-table" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
+  // Resumen por dia (mes actual / mes anterior) o por mes (ano actual), tal como viene de sourse BE:BI.
+  function tablaResumen(datos, titulo) {
+    const filas = Array.isArray(datos.filas) ? datos.filas : [];
+    const esMes = datos.tipo === 'mes';
+    const cols = esMes
+      ? [['mes', 'Meses'], ['mesNum', 'Mes'], ['ingreso', 'Ingreso'], ['costo', 'Costo'], ['ganancia', 'Ganancia']]
+      : [['fecha', 'Fecha'], ['ingreso', 'Ingreso'], ['costo', 'Costo'], ['ganancia', 'Ganancia']];
+    const cifra = (v) => {
+      const n = Number(v) || 0;
+      return Number.isInteger(n) ? fmt(n, 0) : fmt(n, 2);
+    };
+    const head = cols.map(([k, l]) => `<th scope="col" class="${k === 'fecha' || k === 'mes' ? '' : 'num'}">${esc(l)}</th>`).join('');
+    const celdas = (f, esTotal) => cols.map(([k], i) => {
+      if (esTotal && esMes && i === 0) return `<td colspan="2" class="total-label">Total</td>`;
+      if (esTotal && esMes && i === 1) return '';
+      if (esTotal && !esMes && i === 0) return `<td class="total-label">Total</td>`;
+      if (k === 'fecha' || k === 'mes') return `<td>${esc(f[k] ?? '')}</td>`;
+      return `<td class="num${esTotal ? ' total-col' : ''}">${cifra(f[k])}</td>`;
+    }).join('');
+    const body = filas.map((f) => `<tr>${celdas(f, false)}</tr>`).join('');
+    const hayTotal = datos.total && (Number(datos.total.ingreso) || Number(datos.total.costo) || Number(datos.total.ganancia));
+    const total = hayTotal ? `<tfoot><tr class="hist-resumen-total">${celdas(datos.total, true)}</tr></tfoot>` : '';
+    if (!filas.length && !total) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos en este corte.</p></div>`;
+    return `<div class="table-scroll"><table class="data-table hist-resumen-table" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${total}</table></div>`;
+  }
+
   // Tabla de un bloque histórico por meses (cantidad o importe), tal como viene de sourse.
   function tablaMeses(titulo, datos, campo, campoTotal, moneda) {
     const meses = Array.isArray(datos.meses) ? datos.meses : [];
@@ -449,13 +475,36 @@
         </div>`;
 
     if (state.subHistorico === 'diario') {
+      const resumenes = (series && Array.isArray(series.resumenes)) ? series.resumenes : [];
+      if (resumenes.length) {
+        const porClave = {};
+        resumenes.forEach((r) => { if (r && r.clave) porClave[r.clave] = r; });
+        const bloques = [
+          ['actual', 'Resumen del mes actual'],
+          ['anterior', 'Resumen del mes anterior'],
+          ['anio', 'Resumen del año actual'],
+        ].map(([clave, titulo]) => {
+          const r = porClave[clave] || { tipo: clave === 'anio' ? 'mes' : 'dia', filas: [] };
+          return `<section class="hist-resumen">
+            <h3 class="section-title">${esc(titulo)}</h3>
+            ${tablaResumen(r, titulo)}
+          </section>`;
+        }).join('');
+        return `
+        <section class="card card-historico">
+          ${cabecera('Resumen del mes actual, del mes anterior y del año actual, tomados de <code>sourse</code> (BE:BI).')}
+          <div class="card-body"><div class="hist-resumenes">${bloques}</div></div>
+        </section>`;
+      }
       const colsDiario = [
         ['fecha', 'Fecha'], ['ingreso', 'Ingreso'], ['costo', 'Costo'], ['ganancia', 'Ganancia'],
       ];
+      const diario = (series && Array.isArray(series.diario) ? series.diario : [])
+        .filter((d) => /^\d{4}-\d{2}-\d{2}/.test(String(d && d.fecha || '')));
       return `
       <section class="card">
         ${cabecera('Ingresos, costo y ganancia por día del corte.')}
-        <div class="card-body card-body--flush">${tablaSimple(series.diario || [], colsDiario, 'Movimientos')}</div>
+        <div class="card-body card-body--flush">${tablaSimple(diario, colsDiario, 'Movimientos')}</div>
       </section>`;
     }
 
