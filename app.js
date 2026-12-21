@@ -515,7 +515,7 @@
         <div class="chart-grid">
           ${barChart(agregados.porCategoria, 'ingresos', 'Ingresos por categoría', { rotar: true })}
           ${barChart(diarioMes, 'ingreso', 'Ingresos por día (del mes actual)', { dia: true })}
-          ${barChart(top, 'ingreso', 'Top 10 productos por ingresos')}
+          ${barChart(top, 'ingreso', 'Top 10 productos por ingresos', { rotar: true })}
           ${donutChart(agregados.porCategoria, 'Capital invertido por categoría')}
         </div>
       </div></section>
