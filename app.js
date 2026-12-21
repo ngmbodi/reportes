@@ -489,6 +489,10 @@
         <td class="num">${fmt(p.importeTotalV ? (p.importeTotalV - p.costoTotalV) / p.importeTotalV * 100 : 0, 1)} %</td>
       </tr>`).join('');
 
+    // Ingresos por día: solo el mes actual (según la fecha del corte).
+    const mesActual = String(meta.actualizado || '').slice(0, 7) || new Date().toISOString().slice(0, 7);
+    const diarioMes = (state.data.series.diario || []).filter((d) => String(d.fecha || '').slice(0, 7) === mesActual);
+
     return `
       <section class="card">
         <div class="card-head">
@@ -510,7 +514,7 @@
         <h2 class="section-title">Visualizaciones</h2>
         <div class="chart-grid">
           ${barChart(agregados.porCategoria, 'ingresos', 'Ingresos por categoría', { rotar: true })}
-          ${barChart(state.data.series.diario, 'ingreso', 'Ingresos por día')}
+          ${barChart(diarioMes, 'ingreso', 'Ingresos por día (del mes actual)', { dia: true })}
           ${barChart(top, 'ingreso', 'Top 10 productos por ingresos')}
           ${donutChart(agregados.porCategoria, 'Capital invertido por categoría')}
         </div>
@@ -681,7 +685,9 @@
       const x = pad.l + i * paso + 4;
       const y = pad.t + innerH - bh;
       const cx = x + bw / 2;
-      const etiqueta = String(d.label || d.categoria || d.producto || d.fecha || '');
+      const etiqueta = opts.dia
+        ? String(Number(String(d.fecha || '').slice(8, 10)) || '')
+        : String(d.label || d.categoria || d.producto || d.fecha || '');
       const label = rotar ? etiqueta : etiqueta.slice(0, 8);
       const texto = rotar
         ? `<text x="${cx.toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="end" font-size="9" fill="#5f6f6b" transform="rotate(-45 ${cx.toFixed(1)} ${(h - 8).toFixed(1)})">${esc(label)}</text>`
