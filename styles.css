@@ -548,7 +548,23 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
 .card-head { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .card-head > div { min-width: 0; }
 .table-note { margin: 0; padding: 10px 14px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--surface); }
-.chart { width: 100%; overflow-x: auto; }
+.chart { width: 100%; max-width: 100%; margin: 0; overflow-x: auto; }
+
+/* Panel: gráficos centrados; en móvil ocupan casi todo el ancho con 0.5 mm por lado */
+.card-panel-charts .chart-grid { align-items: stretch; justify-items: center; }
+.card-panel-charts .chart { margin-left: auto; margin-right: auto; }
+.card-panel-charts .chart svg { margin-left: auto; margin-right: auto; }
+.card-panel-charts .legend { justify-content: center; }
+@media (max-width: 899px) {
+  .card-panel-charts {
+    margin-left: calc(0.5mm - var(--s4));
+    margin-right: calc(0.5mm - var(--s4));
+    border-radius: 0;
+  }
+  .card-panel-charts .card-body { padding-left: 0; padding-right: 0; }
+  .card-panel-charts .section-title { padding-left: 8px; padding-right: 8px; }
+  .card-panel-charts .chart { margin-left: 0; margin-right: 0; }
+}
 @media (max-width: 700px) {
   .field-search input { min-width: 0; width: 100%; }
   .table-tools, .table-tools-left { width: 100%; }

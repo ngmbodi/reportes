@@ -510,7 +510,7 @@
           </div>
         </div>
       </section>
-      <section class="card"><div class="card-body">
+      <section class="card card-panel-charts"><div class="card-body">
         <h2 class="section-title">Visualizaciones</h2>
         <div class="chart-grid">
           ${barChart(agregados.porCategoria, 'ingresos', 'Ingresos por categoría', { rotar: true })}
