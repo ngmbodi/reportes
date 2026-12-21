@@ -28,16 +28,16 @@
   const IPV_COLS = [
     ['categoría', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
     ['inicioTurno', 'Inicio del turno', 'num'], ['final', 'Final', 'num'],
-    ['app', 'APP', 'num'], ['compraTotal', 'Compra', 'num'],
-    ['ventaTotal', 'Venta', 'num'], ['bajaTotal', 'Baja', 'num'],
+    ['app', 'APP', 'num'], ['hoyC', 'Compra', 'num'],
+    ['hoyV', 'Venta', 'num'], ['hoyB', 'Baja', 'num'],
     ['precio', 'Precio', 'num'], ['impV', 'ImporteV', 'num'],
     ['alerta', 'Alerta', ''],
   ];
   const HOY_COLS = [
     ['categoría', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
     ['inicioTurno', 'Inicio del día', 'num'], ['final', 'Final', 'num'],
-    ['app', 'APP', 'num'], ['hoyC', 'Compra', 'num'],
-    ['hoyV', 'Venta', 'num'], ['hoyB', 'Baja', 'num'],
+    ['app', 'APP', 'num'], ['hoyCT', 'Compra', 'num'],
+    ['hoyVT', 'Venta', 'num'], ['hoyBT', 'Baja', 'num'],
     ['precio', 'Precio', 'num'], ['costo', 'Costo', 'num'],
     ['impV', 'ImporteV', 'num'], ['impC', 'ImporteC', 'num'],
     ['costoH', 'CostoH', 'num'], ['ganancia', 'Ganancia', 'num'],
@@ -304,7 +304,14 @@
       ? state.data.productos
           .filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto))
           // CostoH = cantidad vendida hoy × costo unitario.
-          .map((p) => ({ ...p, costoH: (Number(p.hoyV) || 0) * (Number(p.costo) || 0) }))
+          // HoyCT/HoyVT/HoyBT: si el JSON aún no los trae, cae a HoyC/HoyV/HoyB.
+          .map((p) => ({
+            ...p,
+            hoyCT: p.hoyCT ?? p.hoyC ?? 0,
+            hoyVT: p.hoyVT ?? p.hoyV ?? 0,
+            hoyBT: p.hoyBT ?? p.hoyB ?? 0,
+            costoH: (Number(p.hoyV) || 0) * (Number(p.costo) || 0),
+          }))
       : state.data.productos;
     const q = normalizar(state.busqueda);
     const filas = base.filter((p) => !q || normalizar(p.producto).includes(q) || String(p.codigo).includes(q));
