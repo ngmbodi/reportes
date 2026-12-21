@@ -26,7 +26,7 @@
   const normalizar = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
   const IPV_COLS = [
-    ['categoría', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
+    ['categoria', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
     ['inicioTurno', 'Inicio del turno', 'num'], ['final', 'Final', 'num'],
     ['app', 'APP', 'num'], ['hoyC', 'Compra', 'num'],
     ['hoyV', 'Venta', 'num'], ['hoyB', 'Baja', 'num'],
@@ -34,7 +34,7 @@
     ['alerta', 'Alerta', ''],
   ];
   const HOY_COLS = [
-    ['categoría', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
+    ['categoria', 'Categoría', 'cat'], ['producto', 'Producto', 'prod'],
     ['inicioPA', 'Inicio del día', 'num'], ['final', 'Final', 'num'],
     ['app', 'APP', 'num'], ['hoyCT', 'Compra', 'num'],
     ['hoyVT', 'Venta', 'num'], ['hoyBT', 'Baja', 'num'],
@@ -235,7 +235,7 @@
 
   function tablaMovimientos(cols, filas, opts = {}) {
     const mostrarCat = !!state.mostrarCat;
-    const visibles = cols.filter(([key]) => mostrarCat || key !== 'categoría');
+    const visibles = cols.filter(([key]) => mostrarCat || key !== 'categoria');
     const head = visibles.map(([key, label, tipo]) => {
       const sticky = (!mostrarCat && tipo === 'prod') ? ' sticky-prod sticky-prod-solo' : (tipo === 'cat' ? ' sticky-cat' : tipo === 'prod' ? ' sticky-prod' : '');
       const num = tipo === 'num' ? 'num ' : '';
@@ -247,14 +247,14 @@
     }
 
     const filasOrdenadas = [...filas].sort((a, b) => {
-      const ca = String(a.categoría || '').localeCompare(String(b.categoría || ''), 'es', { sensitivity: 'base' });
+      const ca = String(a.categoria || '').localeCompare(String(b.categoria || ''), 'es', { sensitivity: 'base' });
       if (ca !== 0) return ca;
       return String(a.producto || '').localeCompare(String(b.producto || ''), 'es', { sensitivity: 'base' });
     });
 
     let prevCat = null;
     const body = filasOrdenadas.map((p, idx) => {
-      const catActual = String(p.categoría || '');
+      const catActual = String(p.categoria || '');
       const mostrarEtiquetaCat = catActual !== prevCat;
       prevCat = catActual;
       const tds = visibles.map(([key, , tipo]) => {
@@ -270,8 +270,8 @@
           }
         } else if (key === 'producto') {
           valor = balancearNombre(p.producto);
-        } else if (key === 'categoría') {
-          valor = mostrarEtiquetaCat ? balancearCategoria(p.categoría) : '';
+        } else if (key === 'categoria') {
+          valor = mostrarEtiquetaCat ? balancearCategoria(p.categoria) : '';
         } else if (key === 'alerta') {
           const a = String(p.alerta ?? '').trim();
           const esVacio = !a || a === '-' || a === '?';
@@ -283,7 +283,7 @@
         }
         const sticky = (!mostrarCat && tipo === 'prod') ? ' sticky-prod sticky-prod-solo' : (tipo === 'cat' ? ' sticky-cat' : tipo === 'prod' ? ' sticky-prod' : '');
         const num = tipo === 'num' ? 'num ' : '';
-        const extra = key === 'producto' ? 'prod-cell ' : key === 'categoría' ? 'cat-cell ' : '';
+        const extra = key === 'producto' ? 'prod-cell ' : key === 'categoria' ? 'cat-cell ' : '';
         return `<td class="${extra}${num}${sticky.trim()}">${valor}</td>`;
       }).join('');
       const rowClass = (mostrarEtiquetaCat && idx > 0) ? ' class="grupo-cat-inicio"' : '';
@@ -376,15 +376,15 @@
 
   function tablaSimple(filas, columnas, titulo) {
     if (!filas.length) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos en este corte.</p></div>`;
-    const esTextoCol = (k) => ['nombre', 'producto', 'fecha', 'categoría', 'codigo', 'mes', 'detalle', 'moneda'].includes(k);
+    const esTextoCol = (k) => ['nombre', 'producto', 'fecha', 'categoria', 'codigo', 'mes', 'detalle', 'moneda'].includes(k);
     const head = columnas.map(([k, l]) => `<th scope="col" class="${esTextoCol(k) ? '' : 'num'}">${etiquetaColumna(l)}</th>`).join('');
     const body = filas.map((f) => `<tr>${columnas.map(([k]) => {
       const esTexto = esTextoCol(k);
       const raw = f[k] ?? '';
       let val = esc(raw);
       if (k === 'producto' || k === 'nombre') val = balancearNombre(raw);
-      if (k === 'categoría') val = balancearCategoria(raw);
-      return `<td class="${esTexto ? '' : 'num'}${k === 'producto' || k === 'nombre' ? ' prod-cell' : ''}${k === 'categoría' ? ' cat-cell' : ''}">${val}</td>`;
+      if (k === 'categoria') val = balancearCategoria(raw);
+      return `<td class="${esTexto ? '' : 'num'}${k === 'producto' || k === 'nombre' ? ' prod-cell' : ''}${k === 'categoria' ? ' cat-cell' : ''}">${val}</td>`;
     }).join('')}</tr>`).join('');
     return `<div class="table-scroll"><table class="data-table" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
@@ -454,9 +454,9 @@
 
   function vistaPanel() {
     const { productos, agregados, kpis, meta } = state.data;
-    const cats = agregados.porCategoria.map((c) => c.categoría);
+    const cats = agregados.porCategoria.map((c) => c.categoria);
     const cat = cats.includes(state.categoría) ? state.categoría : '';
-    const seleccionados = cat ? productos.filter((p) => p.categoría === cat) : productos;
+    const seleccionados = cat ? productos.filter((p) => p.categoria === cat) : productos;
     const k = cat ? agregados.kpisPorCategoria[cat] : kpis;
     const ingresos = k.ingresos;
     const costo = k.costo;
@@ -469,7 +469,7 @@
     const detalle = [...seleccionados]
       .sort((a, b) => b.importeTotalV - a.importeTotalV)
       .map((p) => `<tr>
-        ${state.mostrarCat ? `<td class="cat-cell">${balancearCategoria(p.categoría)}</td>` : ''}
+        ${state.mostrarCat ? `<td class="cat-cell">${balancearCategoria(p.categoria)}</td>` : ''}
         <td class="prod-cell ${state.mostrarCat ? '' : 'sticky-prod sticky-prod-solo'}">${balancearNombre(p.producto)}</td>
         <td class="num">${fmt(p.inicioCalculado, 0)}</td>
         <td class="num">${fmt(p.compraTotal, 0)}</td>
@@ -673,7 +673,7 @@
       const bh = (v / max) * innerH;
       const x = pad.l + i * (innerW / Math.max(items.length, 1)) + 4;
       const y = pad.t + innerH - bh;
-      const label = String(d.label || d.categoría || d.producto || d.fecha || '').slice(0, 8);
+      const label = String(d.label || d.categoria || d.producto || d.fecha || '').slice(0, 8);
       return `<g>
         <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bw, 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="#1f6a5a" opacity="0.88"/>
         <text x="${(x + bw / 2).toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" font-size="9" fill="#5f6f6b">${esc(label)}</text>
@@ -703,7 +703,7 @@
       acc += v;
       return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${colors[i % colors.length]}" stroke-width="${sw}" stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"/>`;
     }).join('');
-    const legend = items.map((d, i) => `<li class="legend-item"><span class="legend-swatch" style="background:${colors[i % colors.length]}"></span>${esc(d.categoría)} <b>${fmt((Number(d.invertido) || 0) / total * 100, 1)}%</b></li>`).join('');
+    const legend = items.map((d, i) => `<li class="legend-item"><span class="legend-swatch" style="background:${colors[i % colors.length]}"></span>${esc(d.categoria)} <b>${fmt((Number(d.invertido) || 0) / total * 100, 1)}%</b></li>`).join('');
     return `<figure class="chart"><figcaption>${esc(titulo)}</figcaption>
       <div class="donut-wrap"><svg viewBox="0 0 200 180" role="img" aria-label="${esc(titulo)}"><g transform="rotate(-90 ${cx} ${cy})">${segs}</g>
       <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="10" fill="#5f6f6b">Total</text>
