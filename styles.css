@@ -585,16 +585,114 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
 .hist-meses-table thead th:first-child { position: sticky; left: 0; z-index: 5; background: var(--surface-2); }
 .hist-meses-table td.mono { white-space: nowrap; }
 /* Histórico > Por día: resumen del mes actual, mes anterior y año actual (BE:BI) */
-.hist-resumenes { display: flex; flex-direction: column; gap: var(--s5, 24px); }
+.hist-resumenes { display: flex; flex-direction: column; gap: var(--s6); }
 .hist-resumen { min-width: 0; }
+.hist-resumen .section-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 var(--s2);
+  text-align: center;
+  color: var(--text);
+  font-size: 12px;
+  letter-spacing: .08em;
+}
+.hist-resumen .section-title::before,
+.hist-resumen .section-title::after {
+  content: '';
+  flex: 1 1 12px;
+  height: 1px;
+  background: var(--border);
+}
 .hist-resumen .table-scroll {
   max-height: none;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--surface);
 }
-.hist-resumen-table th.num, .hist-resumen-table td.num { text-align: right; }
-.hist-resumen-total td { font-weight: 650; background: var(--surface-2); }
-.hist-resumen-total td.total-col { font-weight: 650; }
+.hist-resumen-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(12px * var(--tz, 1));
+  line-height: 1.3;
+}
+.hist-resumen-table th,
+.hist-resumen-table td {
+  padding: 8px 6px;
+  text-align: center;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  white-space: nowrap;
+}
+.hist-resumen-table th + th,
+.hist-resumen-table td + td {
+  border-left: 1px solid var(--border);
+  border-left: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.hist-resumen-table thead th {
+  padding: 9px 6px;
+  text-align: center;
+  max-width: none;
+  vertical-align: middle;
+  background: var(--surface-2);
+  font-size: calc(9.5px * var(--tz, 1));
+  letter-spacing: .05em;
+  border-bottom: 1px solid var(--border-strong);
+}
+.hist-resumen-table thead th:first-child { text-align: center; max-width: none; }
+.hist-resumen-table th.num,
+.hist-resumen-table td.num {
+  width: auto;
+  padding-left: 6px;
+  padding-right: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.hist-resumen-table tbody tr:nth-child(even) td {
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface-2) 42%, var(--surface));
+}
+.hist-resumen-table tbody tr:last-child td { border-bottom: 0; }
+@media (hover: hover) {
+  .hist-resumen-table tbody tr:hover td { background: var(--surface-2); }
+}
+.hist-resumen-table--dia thead th:nth-child(1) { width: 28%; }
+.hist-resumen-table--mes thead th:nth-child(1) { width: 13%; }
+.hist-resumen-table--mes thead th:nth-child(2) { width: 11%; }
+.hist-resumen-total td {
+  font-weight: 700;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border-strong);
+}
+.hist-resumen-total td.total-label { text-align: center; letter-spacing: .03em; text-transform: uppercase; }
+@media (max-width: 899px) {
+  .card-historico--diario {
+    margin-left: calc(0.5mm - var(--s4));
+    margin-right: calc(0.5mm - var(--s4));
+    border-radius: 0;
+  }
+  .card-historico--diario .card-body { padding-left: 0; padding-right: 0; }
+  .card-historico--diario .card-head { padding-left: var(--s3); padding-right: var(--s3); }
+  .card-historico--diario .hist-resumen .section-title { padding: 0 8px; }
+  .card-historico--diario .hist-resumen .table-scroll {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+  .hist-resumen-table { font-size: calc(11.5px * var(--tz, 1)); }
+  .hist-resumen-table th,
+  .hist-resumen-table td,
+  .hist-resumen-table th.num,
+  .hist-resumen-table td.num {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
 
 @media (max-width: 700px) {
   .field-search input { min-width: 0; width: 100%; }

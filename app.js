@@ -416,8 +416,9 @@
     const body = filas.map((f) => `<tr>${celdas(f, false)}</tr>`).join('');
     const hayTotal = datos.total && (Number(datos.total.ingreso) || Number(datos.total.costo) || Number(datos.total.ganancia));
     const total = hayTotal ? `<tfoot><tr class="hist-resumen-total">${celdas(datos.total, true)}</tr></tfoot>` : '';
+    const claseTipo = esMes ? ' hist-resumen-table--mes' : ' hist-resumen-table--dia';
     if (!filas.length && !total) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos en este corte.</p></div>`;
-    return `<div class="table-scroll"><table class="data-table hist-resumen-table" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${total}</table></div>`;
+    return `<div class="table-scroll"><table class="data-table hist-resumen-table${claseTipo}" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${total}</table></div>`;
   }
 
   // Tabla de un bloque histórico por meses (cantidad o importe), tal como viene de sourse.
@@ -491,7 +492,7 @@
           </section>`;
         }).join('');
         return `
-        <section class="card card-historico">
+        <section class="card card-historico card-historico--diario">
           ${cabecera('Resumen del mes actual, del mes anterior y del año actual, tomados de <code>sourse</code> (BE:BI).')}
           <div class="card-body"><div class="hist-resumenes">${bloques}</div></div>
         </section>`;
