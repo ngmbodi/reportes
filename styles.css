@@ -709,6 +709,7 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
 .fin-meses-table td.fin-etq { font-weight: 600; }
 .fin-meses-table td.fin-detalle {
   color: var(--muted);
+  text-align: center;
   white-space: normal;
   min-width: 104px;
   max-width: 180px;

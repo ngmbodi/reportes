@@ -629,10 +629,10 @@
       ].map(([titulo, tabla]) => tablaFinanzas(titulo, tabla, meses)).join('');
       return `
       <section class="kpi-grid" style="margin-bottom:var(--s4)">
-        ${kpi('Ingresos del período', money(ingresos, meta.moneda), 'Resumen de ingresos')}
-        ${kpi('Gastos', money(totalGastos, meta.moneda), 'Resumen de gastos')}
-        ${kpi('Balance', money(balance, meta.moneda), balance >= 0 ? 'Resultado positivo' : 'Resultado negativo', balance >= 0)}
-        ${kpi('Saldo en caja', money(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
+        ${kpi('Ingresos del período', money0(ingresos, meta.moneda), 'Resumen de ingresos')}
+        ${kpi('Gastos', money0(totalGastos, meta.moneda), 'Resumen de gastos')}
+        ${kpi('Balance', money0(balance, meta.moneda), balance >= 0 ? 'Resultado positivo' : 'Resultado negativo', balance >= 0)}
+        ${kpi('Saldo en caja', money0(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
       </section>
       <section class="card card-finanzas">
         <div class="card-head"><div><h2>Resumen de ingresos y gastos</h2>
@@ -652,10 +652,10 @@
 
     return `
       <section class="kpi-grid" style="margin-bottom:var(--s4)">
-        ${kpi('Ingresos del período', money(ingresos, meta.moneda), 'Ventas acumuladas')}
-        ${kpi('Gastos', money(totalGastos, meta.moneda), 'Suma de gastos registrados')}
-        ${kpi('Balance', money(balance, meta.moneda), balance >= 0 ? 'Resultado positivo' : 'Resultado negativo', balance >= 0)}
-        ${kpi('Saldo en caja', money(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
+        ${kpi('Ingresos del período', money0(ingresos, meta.moneda), 'Ventas acumuladas')}
+        ${kpi('Gastos', money0(totalGastos, meta.moneda), 'Suma de gastos registrados')}
+        ${kpi('Balance', money0(balance, meta.moneda), balance >= 0 ? 'Resultado positivo' : 'Resultado negativo', balance >= 0)}
+        ${kpi('Saldo en caja', money0(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
       </section>
       <section class="card">
         <div class="card-head"><div><h2>Resumen de ingresos y gastos</h2>
