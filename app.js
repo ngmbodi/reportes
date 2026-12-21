@@ -39,7 +39,7 @@
     ['app', 'APP', 'num'], ['hoyCT', 'Compra', 'num'],
     ['hoyVT', 'Venta', 'num'], ['hoyBT', 'Baja', 'num'],
     ['precio', 'Precio', 'num'], ['costo', 'Costo', 'num'],
-    ['impV', 'ImporteV', 'num'], ['impC', 'ImporteC', 'num'],
+    ['impVT', 'ImporteV', 'num'], ['impCT', 'ImporteC', 'num'],
     ['costoH', 'CostoH', 'num'], ['ganancia', 'Ganancia', 'num'],
     ['alerta', 'Alerta', ''],
   ];
@@ -303,13 +303,15 @@
     const base = esHoy
       ? state.data.productos
           .filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto))
-          // HoyCT/HoyVT/HoyBT e InicioPA: si el JSON aún no los trae, cae a HoyC/HoyV/HoyB e inicioTurno.
+          // HoyCT/HoyVT/HoyBT, InicioPA, ImpVT/ImpCT: si el JSON aún no los trae, cae a HoyC/HoyV/HoyB, inicioTurno, impV/impC.
           .map((p) => ({
             ...p,
             inicioPA: p.inicioPA ?? p.inicioTurno ?? 0,
             hoyCT: p.hoyCT ?? p.hoyC ?? 0,
             hoyVT: p.hoyVT ?? p.hoyV ?? 0,
             hoyBT: p.hoyBT ?? p.hoyB ?? 0,
+            impVT: p.impVT ?? p.impV ?? 0,
+            impCT: p.impCT ?? p.impC ?? 0,
           }))
       : state.data.productos;
     const q = normalizar(state.busqueda);
