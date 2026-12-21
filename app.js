@@ -106,8 +106,12 @@
       mapa[k] = (mapa[k] || 0) + (Number(f.total) || 0);
     });
 
-    const idsHoy = new Set(state.data.agregados?.hoyIds || []);
-    const conMovimiento = state.data.productos.filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto)).length;
+    const conMovimiento = state.data.productos.filter((p) => {
+      const c = Number(p.hoyCT ?? p.hoyC) || 0;
+      const v = Number(p.hoyVT ?? p.hoyV) || 0;
+      const b = Number(p.hoyBT ?? p.hoyB) || 0;
+      return c + v + b > 0;
+    }).length;
     const titulo = state.tab === 'hoy' ? `Resumen de pago (${conMovimiento} productos con movimiento)` : 'Resumen de pago';
 
     const totalFila = (mon) => metodos.reduce((s, m) => s + (mapa[mon + '|' + m.toLowerCase()] || 0), 0);
@@ -300,10 +304,8 @@
   function vistaMovimientos(tipo) {
     const esHoy = tipo === 'hoy';
     const cols = esHoy ? HOY_COLS : IPV_COLS;
-    const idsHoy = esHoy ? new Set(state.data.agregados.hoyIds || []) : null;
     const base = esHoy
       ? state.data.productos
-          .filter((p) => idsHoy.has(p.codigo) || idsHoy.has(p.producto))
           // HoyCT/HoyVT/HoyBT, InicioPA, ImpVT/ImpCT: si el JSON aún no los trae, cae a HoyC/HoyV/HoyB, inicioTurno, impV/impC.
           .map((p) => ({
             ...p,
@@ -315,6 +317,8 @@
             impCT: p.impCT ?? p.impC ?? 0,
             gananciaT: p.gananciaT ?? p.ganancia ?? 0,
           }))
+          // Solo productos con Compra, Venta o Baja mayor que 0 (columnas mostradas en Hoy).
+          .filter((p) => (Number(p.hoyCT) || 0) + (Number(p.hoyVT) || 0) + (Number(p.hoyBT) || 0) > 0)
       : state.data.productos;
     const q = normalizar(state.busqueda);
     const filas = base.filter((p) => !q || normalizar(p.producto).includes(q) || String(p.codigo).includes(q));
