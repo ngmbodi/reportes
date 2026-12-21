@@ -693,6 +693,60 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
     padding-right: 4px;
   }
 }
+/* Finanzas: cuatro tablas por meses (sourse EV:HA) */
+.fin-tablas { display: flex; flex-direction: column; gap: var(--s6); }
+.fin-tabla { min-width: 0; }
+.fin-tabla .section-title { margin: 0 0 var(--s2); color: var(--text); }
+.fin-tabla .table-scroll {
+  max-height: max(260px, calc(100vh - var(--head-h, 104px) - 220px));
+  max-height: max(260px, calc(100dvh - var(--head-h, 104px) - 220px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.fin-meses-table { width: 100%; }
+.fin-meses-table thead th { text-transform: none; }
+.fin-meses-table td.fin-etq { font-weight: 600; }
+.fin-meses-table td.fin-detalle {
+  color: var(--muted);
+  white-space: normal;
+  min-width: 104px;
+  max-width: 180px;
+  line-height: 1.25;
+}
+.fin-meses-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  font-weight: 700;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border-strong);
+}
+.fin-meses-table tfoot td.fin-total-label {
+  left: 0;
+  z-index: 4;
+  text-align: left;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+.fin-meses-table tfoot td.total-col { font-weight: 700; }
+@media (max-width: 899px) {
+  .card-finanzas {
+    margin-left: calc(0.5mm - var(--s4));
+    margin-right: calc(0.5mm - var(--s4));
+    border-radius: 0;
+  }
+  .card-finanzas .card-body { padding-left: 0; padding-right: 0; }
+  .card-finanzas .card-head { padding-left: var(--s3); padding-right: var(--s3); }
+  .card-finanzas .fin-tabla .section-title { padding: 0 8px; }
+  .card-finanzas .card-body > .section-title { padding-left: 8px; padding-right: 8px; }
+  .card-finanzas .fin-tabla .table-scroll {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+  .card-finanzas .fin-tabla > .empty { margin-left: 8px; margin-right: 8px; }
+}
 
 @media (max-width: 700px) {
   .field-search input { min-width: 0; width: 100%; }

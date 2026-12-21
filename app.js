@@ -553,14 +553,102 @@
       </section>`;
   }
 
+  // Tabla de finanzas por meses (sourse EV:HA): etiqueta(s) + meses + Total.
+  function tablaFinanzas(titulo, tabla, meses) {
+    const t = tabla || {};
+    const filas = Array.isArray(t.filas) ? t.filas : [];
+    const nombreTabla = t.titulo || titulo;
+    if (!filas.length) {
+      return `<section class="fin-tabla">
+        <h3 class="section-title">${esc(nombreTabla)}</h3>
+        <div class="empty"><strong>Sin datos</strong><p>No hay movimientos en este corte.</p></div>
+      </section>`;
+    }
+    const conDetalle = Boolean(t.etiqueta2) || filas.some((f) => f && f.detalle);
+    const cifra = (v) => {
+      const n = Number(v) || 0;
+      return Number.isInteger(n) ? fmt(n, 0) : fmt(n, 2);
+    };
+    const celda = (v, esTotal) => {
+      const n = Number(v) || 0;
+      if (!n) return `<td class="num cero${esTotal ? ' total-col' : ''}" aria-label="sin movimiento">·</td>`;
+      return `<td class="num${esTotal ? ' total-col' : ''}">${cifra(n)}</td>`;
+    };
+    const head = `<tr>
+      <th scope="col">${esc(t.etiqueta || 'Cuenta')}</th>
+      ${conDetalle ? `<th scope="col">${esc(t.etiqueta2 || 'Detalle')}</th>` : ''}
+      ${meses.map((m) => `<th scope="col" class="num mes-col">${esc(m)}</th>`).join('')}
+      <th scope="col" class="num col-total">Total</th>
+    </tr>`;
+    const body = filas.map((f) => {
+      const vals = Array.isArray(f.valores) ? f.valores : [];
+      const total = Number(f.total) || 0;
+      return `<tr>
+        <td class="prod-cell fin-etq">${esc(f.etiqueta)}</td>
+        ${conDetalle ? `<td class="fin-detalle">${esc(f.detalle || '')}</td>` : ''}
+        ${meses.map((_, i) => celda(vals[i], false)).join('')}
+        <td class="num total-col${total ? '' : ' cero'}">${total ? cifra(total) : '·'}</td>
+      </tr>`;
+    }).join('');
+    const totales = Array.isArray(t.totales) ? t.totales : [];
+    const granTotal = Number(t.total) || 0;
+    const hayTotales = granTotal !== 0 || totales.some((v) => Number(v));
+    const pie = hayTotales ? `<tfoot><tr class="fin-total-row">
+      <td colspan="${conDetalle ? 2 : 1}" class="fin-total-label">Total</td>
+      ${meses.map((_, i) => celda(totales[i], true)).join('')}
+      ${celda(granTotal, true)}
+    </tr></tfoot>` : '';
+    return `<section class="fin-tabla">
+      <h3 class="section-title">${esc(nombreTabla)}</h3>
+      <div class="table-scroll">
+        <table class="data-table hist-meses-table fin-meses-table" style="--tz:${state.zoom.toFixed(2)}">
+          <thead>${head}</thead>
+          <tbody>${body}</tbody>${pie}
+        </table>
+      </div>
+    </section>`;
+  }
+
   function vistaFinanzas() {
     const { finanzas, kpis, meta } = state.data;
+    const cuentas = finanzas.cuentas || [];
+    const divisas = finanzas.existenciasDivisa || [];
+    const clavesFin = ['resumenIngresos', 'resumenGastos', 'detallesIngresos', 'detallesGastos'];
+    const formatoNuevo = clavesFin.every((k) => finanzas[k] && Array.isArray(finanzas[k].filas));
+
+    if (formatoNuevo) {
+      const meses = Array.isArray(finanzas.meses) ? finanzas.meses : [];
+      const ingresos = Number(finanzas.resumenIngresos.total) || kpis.ingresos;
+      const totalGastos = Number(finanzas.resumenGastos.total) || 0;
+      const balance = ingresos - totalGastos;
+      const tablas = [
+        ['Resumen de ingresos', finanzas.resumenIngresos],
+        ['Resumen de gastos', finanzas.resumenGastos],
+        ['Detalles de ingresos', finanzas.detallesIngresos],
+        ['Detalles de gastos', finanzas.detallesGastos],
+      ].map(([titulo, tabla]) => tablaFinanzas(titulo, tabla, meses)).join('');
+      return `
+      <section class="kpi-grid" style="margin-bottom:var(--s4)">
+        ${kpi('Ingresos del período', money(ingresos, meta.moneda), 'Resumen de ingresos')}
+        ${kpi('Gastos', money(totalGastos, meta.moneda), 'Resumen de gastos')}
+        ${kpi('Balance', money(balance, meta.moneda), balance >= 0 ? 'Resultado positivo' : 'Resultado negativo', balance >= 0)}
+        ${kpi('Saldo en caja', money(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
+      </section>
+      <section class="card card-finanzas">
+        <div class="card-head"><div><h2>Resumen de ingresos y gastos</h2>
+          <p>Movimientos por mes tomados de la hoja <code>sourse</code> (EV:HA). Se actualizan al publicar el corte.</p></div></div>
+        <div class="card-body">
+          <div class="fin-tablas">${tablas}</div>
+          ${cuentas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Cuentas / fondo</h3>${tablaSimple(cuentas, [['nombre', 'Cuenta'], ['total', 'Total']], 'Cuentas')}` : ''}
+          ${divisas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Existencias por divisa</h3>${tablaSimple(divisas, [['moneda', 'Moneda'], ['existencia', 'Existencia']], 'Divisas')}` : ''}
+        </div>
+      </section>`;
+    }
+
     const gastos = finanzas.gastos || [];
     const totalGastos = gastos.reduce((a, x) => a + (Number(x.total) || 0), 0);
     const ingresos = kpis.ingresos;
     const balance = ingresos - totalGastos;
-    const cuentas = finanzas.cuentas || [];
-    const divisas = finanzas.existenciasDivisa || [];
 
     return `
       <section class="kpi-grid" style="margin-bottom:var(--s4)">
