@@ -668,30 +668,39 @@
     window.addEventListener('resize', medirHeader);
   }
 
+  // Nombres de categoría: si tienen más de 2 palabras se recortan a 2 y se agregan "...".
+  function etiquetaDosPalabras(v) {
+    const palabras = String(v || '').trim().split(/\s+/).filter(Boolean);
+    return palabras.length > 2 ? palabras.slice(0, 2).join(' ') + '...' : palabras.join(' ');
+  }
+
   // Gráficas SVG (sin librerías externas).
   function barChart(items, key, titulo, opts = {}) {
     if (!items || !items.length) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos.</p></div>`;
     const rotar = !!opts.rotar;
-    const w = 360, h = rotar ? 240 : 210, pad = { t: 14, r: 10, b: rotar ? 82 : 44, l: 44 };
+    const w = 360, h = rotar ? 250 : 210, pad = { t: 14, r: 10, b: rotar ? 92 : 44, l: rotar ? 58 : 44 };
     const vals = items.map((d) => Number(d[key]) || 0);
     const max = Math.max(...vals, 1);
     const innerW = w - pad.l - pad.r;
     const innerH = h - pad.t - pad.b;
+    const fondoEje = pad.t + innerH;
     const paso = innerW / Math.max(items.length, 1);
     const bw = paso - 8;
     const bars = items.map((d, i) => {
       const v = Number(d[key]) || 0;
       const bh = (v / max) * innerH;
       const x = pad.l + i * paso + 4;
-      const y = pad.t + innerH - bh;
+      const y = fondoEje - bh;
       const cx = x + bw / 2;
-      const etiqueta = opts.dia
+      const bruta = opts.dia
         ? String(Number(String(d.fecha || '').slice(8, 10)) || '')
         : String(d.label || d.categoria || d.producto || d.fecha || '');
-      const label = rotar ? etiqueta : etiqueta.slice(0, 8);
+      const etiqueta = rotar ? etiquetaDosPalabras(bruta) : bruta.slice(0, 8);
+      // En rotadas, el extremo superior derecho del texto queda junto al pie de su barra.
+      const yEtiqueta = rotar ? fondoEje + 12 : h - 8;
       const texto = rotar
-        ? `<text x="${cx.toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="end" font-size="9" fill="#5f6f6b" transform="rotate(-45 ${cx.toFixed(1)} ${(h - 8).toFixed(1)})">${esc(label)}</text>`
-        : `<text x="${cx.toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" font-size="9" fill="#5f6f6b">${esc(label)}</text>`;
+        ? `<text x="${cx.toFixed(1)}" y="${yEtiqueta.toFixed(1)}" text-anchor="end" font-size="9" fill="var(--muted)" transform="rotate(-45 ${cx.toFixed(1)} ${yEtiqueta.toFixed(1)})">${esc(etiqueta)}</text>`
+        : `<text x="${cx.toFixed(1)}" y="${yEtiqueta.toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--muted)">${esc(etiqueta)}</text>`;
       return `<g>
         <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bw, 4).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="#1f6a5a" opacity="0.88"/>
         ${texto}
@@ -699,8 +708,8 @@
     }).join('');
     const ticks = [0, 0.5, 1].map((t) => {
       const v = max * t;
-      const y = pad.t + innerH - t * innerH;
-      return `<g><line x1="${pad.l}" y1="${y}" x2="${w - pad.r}" y2="${y}" stroke="#d7e3df"/><text x="${pad.l - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="#5f6f6b">${fmt(v, v >= 1000 ? 0 : 1)}</text></g>`;
+      const y = fondoEje - t * innerH;
+      return `<g><line x1="${pad.l}" y1="${y}" x2="${w - pad.r}" y2="${y}" stroke="var(--border)"/><text x="${pad.l - 6}" y="${y + 3}" text-anchor="end" font-size="9" fill="var(--muted)">${fmt(v, v >= 1000 ? 0 : 1)}</text></g>`;
     }).join('');
     return `<figure class="chart"><figcaption>${esc(titulo)}</figcaption>
       <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(titulo)}" preserveAspectRatio="xMidYMid meet">${ticks}${bars}</svg>
