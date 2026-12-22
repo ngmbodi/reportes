@@ -1061,8 +1061,6 @@
     if (elActual) elActual.textContent = formatearFechaActual();
     const elUpd = $('#updated');
     if (elUpd) elUpd.textContent = formatearFechaHora(meta.actualizado) || 'Corte sin fecha';
-    const elFoot = $('#foot-size');
-    if (elFoot) elFoot.textContent = `${meta.filas ?? (state.data?.productos?.length || 0)} productos · fuente sourse`;
   }
 
   function setEstado(msg, kind = 'info') {

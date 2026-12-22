@@ -484,19 +484,6 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
 .empty strong { display: block; color: var(--text); font-size: 13px; margin-bottom: var(--s1); }
 .empty p { margin: 0; font-size: 12px; }
 
-.footer {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 var(--s4) var(--s6);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--s2);
-  color: var(--muted);
-  font-size: 11px;
-}
-.footer code { background: var(--surface-2); padding: 1px 4px; border-radius: 3px; }
-
 @media (max-width: 420px) {
   .topbar-inner { padding: var(--s2) var(--s3); }
   .sync #updated { display: none; }
@@ -510,7 +497,7 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
 }
 
 @media print {
-  .topbar, .tabs, .footer, .field { display: none; }
+  .topbar, .tabs, .field { display: none; }
   body { background: #fff; }
   .card { box-shadow: none; break-inside: avoid; }
 }
