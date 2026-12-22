@@ -694,6 +694,27 @@ tfoot td { font-weight: 700; background: var(--surface-2); border-top: 1px solid
   }
 }
 /* Finanzas: cuatro tablas por meses (sourse EV:HA) */
+.card-head--fin {
+  justify-content: center;
+  align-items: center;
+  padding-top: var(--s4);
+  padding-bottom: var(--s4);
+  text-align: center;
+}
+.card-head--fin .fin-titulo {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 7px 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: .01em;
+  line-height: 1.25;
+}
 .fin-tablas { display: flex; flex-direction: column; gap: var(--s6); }
 .fin-tabla { min-width: 0; }
 .fin-tabla .section-title { margin: 0 0 var(--s2); color: var(--text); }

@@ -612,7 +612,6 @@
   function vistaFinanzas() {
     const { finanzas, kpis, meta } = state.data;
     const cuentas = finanzas.cuentas || [];
-    const divisas = finanzas.existenciasDivisa || [];
     const clavesFin = ['resumenIngresos', 'resumenGastos', 'detallesIngresos', 'detallesGastos'];
     const formatoNuevo = clavesFin.every((k) => finanzas[k] && Array.isArray(finanzas[k].filas));
 
@@ -635,12 +634,10 @@
         ${kpi('Saldo en caja', money0(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
       </section>
       <section class="card card-finanzas">
-        <div class="card-head"><div><h2>Resumen de ingresos y gastos</h2>
-          <p>Movimientos por mes tomados de la hoja <code>sourse</code> (EV:HA). Se actualizan al publicar el corte.</p></div></div>
+        <div class="card-head card-head--fin"><h2 class="fin-titulo">Resumen de ingresos y gastos</h2></div>
         <div class="card-body">
           <div class="fin-tablas">${tablas}</div>
           ${cuentas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Cuentas / fondo</h3>${tablaSimple(cuentas, [['nombre', 'Cuenta'], ['total', 'Total']], 'Cuentas')}` : ''}
-          ${divisas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Existencias por divisa</h3>${tablaSimple(divisas, [['moneda', 'Moneda'], ['existencia', 'Existencia']], 'Divisas')}` : ''}
         </div>
       </section>`;
     }
@@ -657,16 +654,14 @@
         ${kpi('Balance', money0(balance, meta.moneda), balance >= 0 ? 'Resultado positivo' : 'Resultado negativo', balance >= 0)}
         ${kpi('Saldo en caja', money0(kpis.efectivo, meta.moneda), `Artículos ${fmt(kpis.articulos, 0)}`)}
       </section>
-      <section class="card">
-        <div class="card-head"><div><h2>Resumen de ingresos y gastos</h2>
-          <p>Valores provenientes de la hoja <code>sourse</code> (caja y gastos). Se recalculan solo al actualizar la fuente.</p></div></div>
+      <section class="card card-finanzas">
+        <div class="card-head card-head--fin"><h2 class="fin-titulo">Resumen de ingresos y gastos</h2></div>
         <div class="card-body">
           <h3 class="section-title" style="margin-bottom:10px">Ingresos</h3>
           ${tablaSimple(finanzas.ingresos || [], [['nombre', 'Concepto'], ['detalle', 'Detalle'], ['total', 'Total']], 'Ingresos')}
           ${cuentas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Cuentas / fondo</h3>${tablaSimple(cuentas, [['nombre', 'Cuenta'], ['total', 'Total']], 'Cuentas')}` : ''}
           <h3 class="section-title" style="margin:18px 0 10px">Desglose de gastos</h3>
           ${tablaSimple(gastos, [['nombre', 'Categoría'], ['detalle', 'Causa'], ['total', 'Total']], 'Resumen de gastos')}
-          ${divisas.length ? `<h3 class="section-title" style="margin:18px 0 10px">Existencias por divisa</h3>${tablaSimple(divisas, [['moneda', 'Moneda'], ['existencia', 'Existencia']], 'Divisas')}` : ''}
         </div>
       </section>`;
   }
