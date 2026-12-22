@@ -727,9 +727,9 @@
         </div>
         <div class="card-body">
           <div class="kpi-grid" style="margin-bottom:0">
-            ${kpi('Ingresos', money(ingresos, meta.moneda), cat || 'Todas las categorías', true)}
-            ${kpi('Costo de ventas', money(costo, meta.moneda), 'Acumulado')}
-            ${kpi('Ganancia bruta', money(ingresos - costo, meta.moneda), 'Ingresos - costo')}
+            ${kpi('Ingresos', money0(ingresos, meta.moneda), cat || 'Todas las categorías', true)}
+            ${kpi('Costo de ventas', money0(costo, meta.moneda), 'Acumulado')}
+            ${kpi('Ganancia bruta', money0(ingresos - costo, meta.moneda), 'Ingresos - costo')}
             ${kpi('Margen', fmt(ingresos ? (ingresos - costo) / ingresos * 100 : 0, 1) + ' %', 'Sobre ingresos')}
           </div>
         </div>
