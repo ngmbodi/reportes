@@ -14,6 +14,83 @@
     zoom: 0.9,
   };
 
+  /* Modo embebido (RapidCtrl POS): el shell del visor vive dentro de la app
+     y los datos publicados se leen del GitHub Pages del visor. En este modo
+     el JSON se guarda en localStorage para abrir sin red al instante. */
+  const EMBED = !!(window.VISOR_EMBED);
+  const DATA_BASE = EMBED && window.VISOR_DATA_BASE ? String(window.VISOR_DATA_BASE) : '';
+  const CACHE_PREFIX = 'rapidctrl.visor.';
+
+  function dataUrl(usuario, version) {
+    const archivo = `data/informes-${encodeURIComponent(usuario)}.json` +
+      (version ? `?v=${encodeURIComponent(version)}` : '');
+    return DATA_BASE ? DATA_BASE + archivo : archivo;
+  }
+
+  function versionUrl() {
+    return DATA_BASE ? `${DATA_BASE}data/version.json` : 'data/version.json';
+  }
+
+  function fetchConTiempo(url, opts, ms) {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const opciones = Object.assign({}, opts || {});
+    if (ctrl) opciones.signal = ctrl.signal;
+    let timer = null;
+    if (ctrl && ms) timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, ms);
+    return fetch(url, opciones).then(
+      (res) => { if (timer) clearTimeout(timer); return res; },
+      (err) => { if (timer) clearTimeout(timer); throw err; }
+    );
+  }
+
+  function leerCacheLocal(usuario) {
+    if (!EMBED) return null;
+    try {
+      const raw = localStorage.getItem(CACHE_PREFIX + 'data.' + usuario);
+      if (!raw) return null;
+      const ent = JSON.parse(raw);
+      if (!ent || !ent.data || !ent.data.meta) return null;
+      return ent;
+    } catch (_) { return null; }
+  }
+
+  function guardarCacheLocal(usuario, data) {
+    if (!EMBED) return;
+    try {
+      const ent = JSON.stringify({ data, ts: Date.now() });
+      if (ent.length > 4500000) return;
+      const pref = CACHE_PREFIX + 'data.';
+      const otros = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf(pref) !== 0 || k === pref + usuario) continue;
+        let ts = 0;
+        try { ts = JSON.parse(localStorage.getItem(k)).ts || 0; } catch (_) {}
+        otros.push({ k, ts });
+      }
+      otros.sort((a, b) => a.ts - b.ts);
+      let total = ent.length;
+      for (const o of otros) total += (localStorage.getItem(o.k) || '').length;
+      for (const o of otros) {
+        if (total <= 3200000) break;
+        total -= (localStorage.getItem(o.k) || '').length;
+        localStorage.removeItem(o.k);
+      }
+      localStorage.setItem(pref + usuario, ent);
+    } catch (_) { /* sin espacio o almacenamiento bloqueado: seguimos sin caché */ }
+  }
+
+  function cachearEnSW() {
+    if (EMBED || !('serviceWorker' in navigator)) return;
+    try {
+      navigator.serviceWorker.ready.then((reg) => {
+        if (reg && reg.active) {
+          reg.active.postMessage({ type: 'CACHE_DATA', urls: [dataUrl(state.usuario)] });
+        }
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   const nf2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 });
   const $ = (sel) => document.querySelector(sel);
@@ -1006,35 +1083,60 @@
     if (['ipv', 'hoy', 'panel', 'historico', 'finanzas'].includes(hash)) state.tab = hash;
   }
 
+  function aplicarDatos(data) {
+    state.data = data;
+    window.state = state; // depuración local
+    renderFechas();
+    renderKpis();
+    setTab(state.tab);
+    if (performance.mark) performance.mark('visor-listo');
+  }
+
+  function iniciarRefrescos() {
+    if (state._refrescos) return;
+    state._refrescos = true;
+    // Mantener la fecha actual viva (por si se deja abierto pasada la medianoche).
+    setInterval(() => {
+      const el = $('#fecha-actual');
+      if (el) el.textContent = formatearFechaActual();
+    }, 60000);
+    comprobarVersion();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) comprobarVersion(); });
+    window.addEventListener('focus', () => comprobarVersion());
+    setInterval(comprobarVersion, 5 * 60 * 1000);
+    if (!EMBED) registrarSW();
+  }
+
   async function cargar() {
+    /* Embebido: si ya hay copia guardada se pinta al instante y recién
+       después se consulta la versión publicada (carga rápida + offline). */
+    if (EMBED) {
+      const cache = leerCacheLocal(state.usuario);
+      if (cache && cache.data) {
+        state._desdeCache = true;
+        aplicarDatos(cache.data);
+        setEstado('');
+        iniciarRefrescos();
+        return;
+      }
+    }
     try {
       setEstado('Cargando informe…', 'loading');
-      const res = await fetch(`data/informes-${encodeURIComponent(state.usuario)}.json`, { cache: 'no-store' });
+      const res = await fetchConTiempo(dataUrl(state.usuario), { cache: 'no-store' }, 12000);
       if (!res.ok) throw new Error(`No se encontró el informe "${state.usuario}" (${res.status})`);
-      state.data = await res.json();
-      window.state = state; // depuración local
-
-      renderFechas();
-      // Mantener la fecha actual viva (por si se deja abierto pasada la medianoche).
-      setInterval(() => {
-        const el = $('#fecha-actual');
-        if (el) el.textContent = formatearFechaActual();
-      }, 60000);
-
-      renderKpis();
-      setTab(state.tab);
+      const data = await res.json();
+      guardarCacheLocal(state.usuario, data);
+      aplicarDatos(data);
       setEstado('');
-      if (performance.mark) performance.mark('visor-listo');
-      comprobarVersion();
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) comprobarVersion(); });
-      window.addEventListener('focus', () => comprobarVersion());
-      setInterval(comprobarVersion, 5 * 60 * 1000);
-
-      registrarSW();
+      iniciarRefrescos();
+      cachearEnSW();
     } catch (err) {
       console.error(err);
       $('#kpis').innerHTML = '';
-      $('#panel').innerHTML = `<div class="empty"><strong>No se pudo cargar el informe</strong><p>${esc(err.message)}</p><p class="mono">Revisa que exista <code>data/informes-${esc(state.usuario)}.json</code> y abre con un servidor local.</p></div>`;
+      const ayuda = EMBED
+        ? 'Sin conexión y este negocio todavía no tiene copia guardada. Abre el informe una vez con internet para verlo después offline.'
+        : `Revisa que exista <code>data/informes-${esc(state.usuario)}.json</code> y abre con un servidor local.`;
+      $('#panel').innerHTML = `<div class="empty"><strong>No se pudo cargar el informe</strong><p>${esc(err.message)}</p><p class="mono">${ayuda}</p></div>`;
       setEstado('Sin datos', 'error');
     }
   }
@@ -1067,22 +1169,32 @@
 
   async function comprobarVersion() {
     try {
-      const res = await fetch('data/version.json', { cache: 'no-store' });
+      const res = await fetchConTiempo(versionUrl(), { cache: 'no-store' }, 9000);
       if (!res.ok) return;
       const versiones = await res.json();
       const version = versiones[state.usuario];
-      if (!version || !state.data || version === state.data.meta.version) return;
-      const actualizada = await fetch(
-        `data/informes-${state.usuario}.json?v=${encodeURIComponent(version)}`,
-        { cache: 'no-store' }
-      );
+      if (!version || !state.data) return;
+      if (version === state.data.meta.version) {
+        if (state._desdeCache) { state._desdeCache = false; setEstado(''); }
+        return;
+      }
+      const actualizada = await fetchConTiempo(dataUrl(state.usuario, version), { cache: 'no-store' }, 15000);
       if (!actualizada.ok) return;
-      state.data = await actualizada.json();
+      const datos = await actualizada.json();
+      guardarCacheLocal(state.usuario, datos);
+      state.data = datos;
       state.categoría = '';
       renderFechas();
       renderKpis();
       render();
-    } catch (_) { /* sin red: se mantiene la copia en caché */ }
+      cachearEnSW();
+      if (state._desdeCache) { state._desdeCache = false; setEstado(''); }
+    } catch (_) {
+      /* sin red: se mantiene la copia guardada y se avisa discretamente */
+      if (EMBED && state.data && state._desdeCache) {
+        setEstado('Sin conexión · mostrando la última copia guardada', 'info');
+      }
+    }
   }
 
   leerQuery();
