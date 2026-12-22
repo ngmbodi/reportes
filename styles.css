@@ -204,6 +204,12 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--s4) var(--s4) var(--s8)
   scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar { display: none; }
+
+/* Modo IPV (visor dentro del botón IPV de Conexión): en la cabecera solo
+   quedan las fechas; se ocultan la marca y las pestañas. */
+html.modo-ipv .brand,
+html.modo-ipv .tabs { display: none; }
+html.modo-ipv .topbar-inner { justify-content: flex-end; }
 .tab {
   appearance: none;
   border: 0;

@@ -20,6 +20,10 @@
   const EMBED = !!(window.VISOR_EMBED);
   const DATA_BASE = EMBED && window.VISOR_DATA_BASE ? String(window.VISOR_DATA_BASE) : '';
   const CACHE_PREFIX = 'rapidctrl.visor.';
+  /* Vista IPV incrustada desde el botón IPV de Conexión: mismo visor, solo la
+     pestaña IPV y en la cabecera únicamente las fechas. */
+  const VISTA_IPV = (new URLSearchParams(location.search).get('vista') || '').toLowerCase() === 'ipv';
+  if (VISTA_IPV) document.documentElement.classList.add('modo-ipv');
 
   function dataUrl(usuario, version) {
     const archivo = `data/informes-${encodeURIComponent(usuario)}.json` +
@@ -1076,6 +1080,10 @@
     const u = (params.get('u') || '').trim();
     // Acepta id num?rico legacy y token alfanum?rico (privado).
     if (u && /^[A-Za-z0-9_-]{1,64}$/.test(u)) state.usuario = u;
+    if (VISTA_IPV) {
+      state.tab = 'ipv';
+      return;
+    }
     const hash = (location.hash || '').replace('#', '');
     if (['ipv', 'hoy', 'panel', 'historico', 'finanzas'].includes(hash)) state.tab = hash;
   }
