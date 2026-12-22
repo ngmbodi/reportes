@@ -406,19 +406,34 @@
       return Number.isInteger(n) ? fmt(n, 0) : fmt(n, 2);
     };
     const head = cols.map(([k, l]) => `<th scope="col" class="${k === 'fecha' || k === 'mes' ? '' : 'num'}">${esc(l)}</th>`).join('');
+    const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const totalDatos = (datos.total && typeof datos.total === 'object') ? datos.total : null;
+    const total = {
+      ingreso: totalDatos ? redondear(totalDatos.ingreso) : 0,
+      costo: totalDatos ? redondear(totalDatos.costo) : 0,
+      ganancia: totalDatos ? redondear(totalDatos.ganancia) : 0,
+    };
+    if (!total.ingreso && !total.costo && !total.ganancia) {
+      // Sin fila Total en el corte publicado: se suman las filas mostradas.
+      filas.forEach((f) => {
+        total.ingreso = redondear(total.ingreso + Number(f.ingreso));
+        total.costo = redondear(total.costo + Number(f.costo));
+        total.ganancia = redondear(total.ganancia + Number(f.ganancia));
+      });
+    }
     const celdas = (f, esTotal) => cols.map(([k], i) => {
-      if (esTotal && esMes && i === 0) return `<td colspan="2" class="total-label">Total</td>`;
+      if (esTotal && esMes && i === 0) return `<td colspan="2" class="total-label">Total general</td>`;
       if (esTotal && esMes && i === 1) return '';
-      if (esTotal && !esMes && i === 0) return `<td class="total-label">Total</td>`;
+      if (esTotal && !esMes && i === 0) return `<td class="total-label">Total general</td>`;
       if (k === 'fecha' || k === 'mes') return `<td>${esc(f[k] ?? '')}</td>`;
       return `<td class="num${esTotal ? ' total-col' : ''}">${cifra(f[k])}</td>`;
     }).join('');
     const body = filas.map((f) => `<tr>${celdas(f, false)}</tr>`).join('');
-    const hayTotal = datos.total && (Number(datos.total.ingreso) || Number(datos.total.costo) || Number(datos.total.ganancia));
-    const total = hayTotal ? `<tfoot><tr class="hist-resumen-total">${celdas(datos.total, true)}</tr></tfoot>` : '';
+    const hayTotal = filas.length > 0 || total.ingreso || total.costo || total.ganancia;
+    const pie = hayTotal ? `<tfoot><tr class="hist-resumen-total">${celdas(total, true)}</tr></tfoot>` : '';
     const claseTipo = esMes ? ' hist-resumen-table--mes' : ' hist-resumen-table--dia';
-    if (!filas.length && !total) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos en este corte.</p></div>`;
-    return `<div class="table-scroll"><table class="data-table hist-resumen-table${claseTipo}" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${total}</table></div>`;
+    if (!filas.length && !pie) return `<div class="empty"><strong>${esc(titulo)}</strong><p>Sin datos en este corte.</p></div>`;
+    return `<div class="table-scroll"><table class="data-table hist-resumen-table${claseTipo}" style="--tz:${state.zoom.toFixed(2)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody>${pie}</table></div>`;
   }
 
   // Tabla de un bloque histórico por meses (cantidad o importe), tal como viene de sourse.
