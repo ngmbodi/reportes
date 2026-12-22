@@ -562,8 +562,7 @@
     const { ventas, compras, bajas, series, meta } = state.data;
     const botones = [['ventas', 'Ventas'], ['compras', 'Compras'], ['bajas', 'Bajas'], ['diario', 'Por día']]
       .map(([k, l]) => `<button type="button" class="seg-btn${state.subHistorico === k ? ' is-active' : ''}" data-hist="${k}" aria-pressed="${state.subHistorico === k}">${l}</button>`).join('');
-    const cabecera = (texto) => `<div class="card-head"><div><h2>Histórico y movimientos</h2>
-          <p>${texto}</p></div>
+    const cabecera = () => `<div class="card-head"><div><h2>Histórico y movimientos</h2></div>
           <div class="segmented" role="group" aria-label="Tipo de histórico">${botones}</div>
         </div>`;
 
@@ -585,7 +584,7 @@
         }).join('');
         return `
         <section class="card card-historico card-historico--diario">
-          ${cabecera('Resumen del mes actual, del mes anterior y del año actual, tomados de <code>sourse</code> (BE:BI).')}
+          ${cabecera()}
           <div class="card-body"><div class="hist-resumenes">${bloques}</div></div>
         </section>`;
       }
@@ -596,7 +595,7 @@
         .filter((d) => /^\d{4}-\d{2}-\d{2}/.test(String(d && d.fecha || '')));
       return `
       <section class="card">
-        ${cabecera('Ingresos, costo y ganancia por día del corte.')}
+        ${cabecera()}
         <div class="card-body card-body--flush">${tablaSimple(diario, colsDiario, 'Movimientos')}</div>
       </section>`;
     }
@@ -612,7 +611,7 @@
     if (actual && !Array.isArray(actual) && Array.isArray(actual.filas)) {
       return `
       <section class="card card-historico">
-        ${cabecera('Cantidad e importe por producto y mes, tomados de <code>sourse</code> (año actual).')}
+        ${cabecera()}
         <div class="card-body">
           <div class="hist-meses-grid">
             ${tablaMeses(`${titulos[0]} por meses`, actual, 'cantidad', 'totalCantidad', '')}
@@ -639,7 +638,7 @@
     const viejo = mapa[state.subHistorico] || mapa.ventas;
     return `
       <section class="card">
-        ${cabecera('Datos del período del corte en el formato anterior.')}
+        ${cabecera()}
         <div class="table-note"><strong>El JSON publicado todavía no trae el desglose por producto y mes.</strong> En el Apps Script del libro de Google debe quedar pegado el archivo actualizado <code>tools/publicar_visor_apps_script.gs</code> (sin otro archivo viejo que repita <code>publicarVisor</code> / <code>construirJsonVisor_</code>) y ejecuta <code>publicarVisor()</code>; en el registro debe aparecer <code>sourse BJ:EU -&gt; ventas=…</code>.</div>
         <div class="card-body card-body--flush">${tablaSimple(viejo.filas || [], viejo.cols, 'Movimientos')}</div>
       </section>`;
