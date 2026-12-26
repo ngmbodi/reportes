@@ -382,6 +382,49 @@
       ${opts.sinNota ? '' : '<p class="table-note">Desliza a los lados para ver todas las columnas. Los nombres de producto y categoría se muestran completos.</p>'}`;
   }
 
+  // Salidas por cliente en el día (sourse HH:HK): 3 columnas Cliente | Nombres | Cantidad.
+  // Agrupa por cliente conservando el orden de aparición y muestra el nombre solo en la 1a fila de su serie.
+  function tablaSalidasCliente() {
+    const titulo = 'Salidas por cliente en el día';
+    const raw = Array.isArray(state.data && state.data.salidasCliente) ? state.data.salidasCliente : [];
+    const filas = raw.map((r) => ({
+      cliente: String((r && r.cliente) ?? '').trim(),
+      nombre: String((r && (r.nombre ?? r.nombres)) ?? '').trim(),
+      cantidad: Number(r && r.cantidad) || 0,
+    })).filter((r) => r.cliente || r.nombre);
+    const grupos = [];
+    const indice = new Map();
+    filas.forEach((f) => {
+      let g = indice.get(f.cliente);
+      if (!g) { g = { cliente: f.cliente, filas: [] }; indice.set(f.cliente, g); grupos.push(g); }
+      g.filas.push(f);
+    });
+    const cifra = (v) => {
+      const n = Number(v) || 0;
+      return Number.isInteger(n) ? fmt(n, 0) : fmt(n, 2);
+    };
+    const contenido = filas.length
+      ? `<div class="table-scroll"><table class="data-table salidas-table" style="--tz:${state.zoom.toFixed(2)}">
+          <thead><tr>
+            <th scope="col">Cliente</th>
+            <th scope="col">Nombres</th>
+            <th scope="col" class="num">Cantidad</th>
+          </tr></thead>
+          <tbody>${grupos.map((g) => g.filas.map((f, i) => {
+            const cliente = i === 0
+              ? `<td class="salidas-cliente" rowspan="${g.filas.length}">${esc(g.cliente || '—')}</td>`
+              : '';
+            const clase = i === 0 ? ' class="salidas-grupo-inicio"' : '';
+            return `<tr${clase}>${cliente}<td class="salidas-nombre">${balancearNombre(f.nombre || '—')}</td><td class="num">${cifra(f.cantidad)}</td></tr>`;
+          }).join('')).join('')}</tbody>
+        </table></div>`
+      : `<div class="empty"><strong>Sin salidas</strong><p>No hay salidas por cliente registradas en este corte.</p></div>`;
+    return `<section class="card card-salidas" aria-label="${esc(titulo)}">
+      <div class="card-head card-head--salidas"><h2>${esc(titulo)}</h2></div>
+      <div class="card-body card-body--flush">${contenido}</div>
+    </section>`;
+  }
+
   function vistaMovimientos(tipo) {
     const esHoy = tipo === 'hoy';
     const cols = esHoy ? HOY_COLS : IPV_COLS;
@@ -457,7 +500,8 @@
         <div class="card-body card-body--flush">
           ${!filas.length && q ? `<div class="empty"><strong>Sin resultados</strong><p>Ajusta la búsqueda para ver productos.</p></div>` : tablaMovimientos(cols, filas, { idCheck: 'toggle-cat-hoy', sinToolbar: true, sinNota: true })}
         </div>
-      </section>`;
+      </section>
+      ${tablaSalidasCliente()}`;
   }
 
   function tablaSimple(filas, columnas, titulo) {
